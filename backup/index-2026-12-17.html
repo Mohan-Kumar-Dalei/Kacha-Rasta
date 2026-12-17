@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#120d1f" />
+  <meta name="description" content="TOOFAN — an open-world storm-line swinging game in a neon city." />
+  <title>TOOFAN: Neon Bay</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <div id="hud" class="hidden">
+    <div id="hud-score"><div class="label">SCORE</div><div id="score">0</div><div id="combo"></div><div id="combo-bar"><i></i></div></div>
+    <div id="hud-mission" class="hidden"><div id="mission-title"></div><div id="mission-timer"></div><div id="mission-goal"></div></div>
+    <div id="hud-speed"><span id="speed">0</span><small>km/h</small><div id="clock"></div></div>
+    <div id="popups"></div>
+    <div id="prompt" class="hidden"></div>
+    <div id="waypoint" class="hidden"><div class="arrow"></div><span></span></div>
+    <div id="crosshair"></div>
+    <button id="pause-btn" aria-label="Pause">II</button>
+  </div>
+  <div id="touch" class="hidden">
+    <div id="stick-zone"><div id="stick"><div id="knob"></div></div></div>
+    <div id="look-zone"></div>
+    <div id="buttons">
+      <button data-btn="swing" class="big">SWING</button>
+      <button data-btn="jump">JUMP</button>
+      <button data-btn="zip">ZIP</button>
+      <button data-btn="trick">TRICK</button>
+      <button data-btn="interact" id="btn-interact" class="hidden">START</button>
+    </div>
+  </div>
+  <div id="menu">
+    <div class="panel">
+      <h1>TOOFAN</h1>
+      <p class="tag">Storm-line runner of Neon Bay</p>
+      <div id="loading">Building the city…</div>
+      <button id="play" class="hidden">PLAY</button>
+      <div class="row">
+        <label>Quality <select id="quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+        <label><input type="checkbox" id="sound" checked /> Sound</label>
+      </div>
+      <div class="row">
+        <label>Time <select id="tod"><option value="auto">Day cycle</option><option value="7">Morning</option><option value="12.5">Noon</option><option value="17.9">Sunset</option><option value="22">Night</option></select></label>
+        <label>Weather <select id="weather"><option value="auto">Changing</option><option value="clear">Clear</option><option value="cloudy">Cloudy</option><option value="rain">Rain</option><option value="storm">Storm</option></select></label>
+      </div>
+      <div id="controls-help">
+        <div class="desk">
+          <b>W A S D</b> move · <b>Mouse</b> look<br />
+          <b>Hold Left-click / Shift</b> swing (sprint on ground)<br />
+          <b>Space</b> jump / release boost · <b>Right-click / F</b> zip to aimed point<br />
+          <b>Q</b> trick in air · <b>E</b> start mission · <b>R</b> respawn · <b>Esc</b> pause<br />
+          <b>T</b> skip time · <b>Y</b> change weather
+        </div>
+        <div class="mob">Left thumb: move · Right thumb: look · Hold <b>SWING</b> in the air to swing</div>
+      </div>
+      <div id="best"></div>
+    </div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
