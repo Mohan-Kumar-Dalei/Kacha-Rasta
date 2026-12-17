@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -22,8 +23,40 @@ const devShots = {
   },
 };
 
+// Installable app: a manifest plus a service worker that keeps the game,
+// the hero model and the baked moves on the device so it opens offline.
+const pwa = VitePWA({
+  registerType: 'autoUpdate',
+  injectRegister: 'auto',
+  includeManifestIcons: false, // the glob below already caches them
+  manifest: {
+    name: 'TOOFAN: Neon Bay',
+    short_name: 'TOOFAN',
+    description: 'An open-world storm-line swinging game in a neon city.',
+    start_url: './',
+    scope: './',
+    display: 'fullscreen',
+    orientation: 'landscape',
+    background_color: '#07060d',
+    theme_color: '#120d1f',
+    icons: [
+      { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+      { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+    ],
+  },
+  workbox: {
+    globPatterns: ['**/*.{js,css,html,wasm,gltf,bin,jpg,png,json}'],
+    // the animation viewer's preview sets are dev tools, not part of the game
+    globIgnores: ['anim/preview.*', 'anim/p2.*'],
+    maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
+    navigateFallback: 'index.html',
+  },
+});
+
 export default defineConfig({
-  plugins: [devShots],
+  base: './',
+  plugins: [devShots, pwa],
   build: {
     // main.js awaits Rapier's WASM init at the top level
     target: 'es2022',
