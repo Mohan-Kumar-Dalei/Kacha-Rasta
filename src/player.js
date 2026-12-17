@@ -48,6 +48,7 @@ export class Player {
     this.swingHeading = new THREE.Vector3(0, 0, -1);
     this.swingVar = 0;
     this.swingCount = 0;
+    this.swingBuf = 0;
     this.leapVar = 0;
     this.flow = 0;          // 0..1, built by well-timed releases; raises the top speed
     this.retry = 0;
@@ -105,7 +106,7 @@ export class Player {
     if (s === 'ground') this.cc.enableSnapToGround(0.4);
     if (s === 'air' && this.state !== 'air') { this.airTime = 0; this.leapVar = (this.leapVar + 1) % 3; }
     if (s === 'ground' || s === 'swing' || s === 'wall' || s === 'perch') this.webZips = 0;
-    if (s !== 'air') this.webZipT = -1;
+    if (s !== 'air') { this.webZipT = -1; this.swingBuf = 0; }
     if (s !== 'ground') { this.charging = false; this.charge = 0; this.skidding = false; this.slideT = -1; this.slideOutT = -1; }
     this.state = s;
     this.stateTime = 0;
@@ -340,12 +341,17 @@ export class Player {
 
     if (inp.zipPressed && this._tryZip(cam)) return;
     if (inp.jumpPressed && this.airTime > 0.12 && this._webZip(cam)) { /* carries on in the air */ }
+    // a press that finds nothing to hold is kept for a moment while the button
+    // stays down, so a line fired a beat early still catches the next wall
+    if (inp.swingPressed) this.swingBuf = T.swingBuffer;
+    else if (!inp.swingHeld && this.swingBuf > 0) { this.swingBuf = 0; this.emit('miss'); }
     const auto = inp.swingHeld && this.retry <= 0 && this.airTime > 0.22 && this.vel.y < T.autoSwingVy;
-    if (inp.swingPressed || auto) {
-      if (this._tryAttach(cam)) return;
-      if (inp.swingPressed) this.emit('miss');
-      this.retry = 0.12;
+    const buffered = this.swingBuf > 0 && this.retry <= 0;
+    if (inp.swingPressed || auto || buffered) {
+      if (this._tryAttach(cam)) { this.swingBuf = 0; return; }
+      this.retry = inp.swingPressed || buffered ? 0.05 : 0.12;
     }
+    if (this.swingBuf > 0 && (this.swingBuf -= dt) <= 0) this.emit('miss');
 
     const prevVy = this.vel.y;
     this._move(_c.copy(this.vel).multiplyScalar(dt));

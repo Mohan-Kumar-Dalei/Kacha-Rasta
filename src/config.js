@@ -62,6 +62,7 @@ export const TUNE = {
   releaseFwd: 6,
   jumpRelease: 7,
   swingRetryDelay: 0.16,
+  swingBuffer: 0.3,        // a missed press keeps trying this long while held
   autoSwingVy: 1,          // holding swing catches the next line after the top of the arc
   anchorRange: 75,
 
