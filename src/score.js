@@ -53,7 +53,7 @@ export class Score {
 
   update(dt, player) {
     if (this.count > 0) {
-      const onGround = player.state === 'ground' && player.rollT < 0;
+      const onGround = player.state === 'ground' && player.rollT < 0 && player.slideT < 0;
       this.timer -= dt * (onGround ? 1.6 : 0.25);
       if (this.timer <= 0) this.bank();
     }
@@ -79,6 +79,8 @@ export class Score {
       case 'zip': this.add('', 20, false); break;
       case 'trick': this.add(data.name, 150); break;
       case 'wallrun': this.add('', 15, false); break;
+      case 'slide': this.add('SLIDE', 30); break;
+      case 'slidejump': this.add('SLIDE JUMP', 60); break;
       case 'roll': if (this.count > 0) this.add('ROLL', 30); break;
       case 'heroland': this.add('HERO LANDING', 120); break;
       case 'fell': this.count = 0; this.pts = 0; this.timer = 0; break;

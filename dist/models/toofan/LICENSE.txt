@@ -1,2 +1,0 @@
-Base body: "Superhero_Male_FullBody" from Universal Base Characters by Quaternius (quaternius.com), CC0 1.0 Public Domain.
-Textures resized/re-encoded; unused textures replaced with blank.png.

@@ -14,7 +14,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { HERO } from './config.js';
-import { BONES } from './clips.js';
+import { BONES, newPose, mixPose } from './clips.js';
 import { Rig } from './rig.js';
 
 const C = HERO.colors;
@@ -261,9 +261,135 @@ vGlowAmt = seam;`)
 
     // hide the procedural mannequin, keep its joints (they drive everything)
     for (const k of ['pelvis']) J[k].traverse((o) => { if (o.isMesh) o.visible = false; });
+    this._addShoes(body, bindP, bindQ, byName, side, attach, glowM);
+
     hero.body.add(holder);
+    this.pose = newPose();
+    this.clipPose = newPose();
+    this.overlay = null;   // { name, t, w }: a baked clip blended over the procedural pose
+    this.clips = null;     // ClipBank, set by main.js once moves.bin has loaded
     this.ready = true;
+    this.update();
     return this;
+  }
+
+  // Every frame: procedural joints -> pose, a baked clip on top when one is
+  // playing, then onto the skinned bones.
+  update() {
+    if (!this.ready) return;
+    const pose = this.fromJoints(this.pose), o = this.core.length * 4;
+    // the holder already rides on hero.body, so the hips carry no extra offset
+    pose[o] = pose[o + 1] = pose[o + 2] = 0;
+    const ov = this.overlay;
+    if (ov && ov.w > 0.001 && this.clips && this.clips.has(ov.name)) {
+      const c = this.clips.sample(ov.name, ov.t, this.clipPose);
+      // keep the clip's hip height, drop its travel: the physics moves the hero
+      const v = (this._cv || (this._cv = new THREE.Vector3())).set(c[o], c[o + 1], c[o + 2]).applyQuaternion(this.rig.rootQ);
+      v.x = 0; v.z = 0;
+      v.applyQuaternion(this.rig.rootQi);
+      c[o] = v.x; c[o + 1] = v.y; c[o + 2] = v.z;
+      mixPose(pose, c, ov.w);
+    }
+    this.apply(pose);
+  }
+
+  // Trainers: a sole and an upper lofted around each bare foot, split at the
+  // ball so the toe box bends with the toes, plus an amber storm stripe.
+  _addShoes(body, bindP, bindQ, byName, side, attach, glowM) {
+    const pos = body.geometry.attributes.position;
+    const upperM = new THREE.MeshStandardMaterial({ color: C.shoe, roughness: 0.45, metalness: 0.15 });
+    const soleM = new THREE.MeshStandardMaterial({ color: C.sole, roughness: 0.85, metalness: 0 });
+    const ankleY = bindP.get(byName.foot_l).y;
+    for (const sd of ['l', 'r']) {
+      const foot = byName[`foot_${sd}`], ball = byName[`ball_${sd}`];
+      const fx = bindP.get(foot).x, ballZ = bindP.get(ball).z;
+      // the bare foot: every vertex below the top of the ankle on this side
+      const pts = [];
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), y = pos.getY(i);
+        if (y < ankleY + 0.07 && Math.abs(x - fx) < 0.13 && Math.sign(x) === Math.sign(fx)) pts.push([x, y, pos.getZ(i)]);
+      }
+      if (pts.length < 20) continue;
+      let z0 = Infinity, z1 = -Infinity, y0 = Infinity;
+      for (const p of pts) { z0 = Math.min(z0, p[2]); z1 = Math.max(z1, p[2]); y0 = Math.min(y0, p[1]); }
+      // cross-sections from heel to toe: width and height of the foot in each slab
+      const N = 16, M = 0.008, secs = [];
+      for (let k = 0; k <= N; k++) {
+        const z = z0 + ((z1 - z0) * k) / N, h = (z1 - z0) / N;
+        let xa = Infinity, xb = -Infinity, yt = -Infinity;
+        for (const p of pts) if (Math.abs(p[2] - z) <= h) { xa = Math.min(xa, p[0]); xb = Math.max(xb, p[0]); yt = Math.max(yt, p[1]); }
+        if (xa === Infinity) continue;
+        secs.push({ z, xa, xb, yt });
+      }
+      for (let it = 0; it < 2; it++) { // smooth the outline
+        for (let k = 1; k < secs.length - 1; k++) for (const f of ['xa', 'xb', 'yt']) secs[k][f] = (secs[k - 1][f] + 2 * secs[k][f] + secs[k + 1][f]) / 4;
+      }
+      // round the heel and the toe: extra rings that shrink past the ends
+      const first = secs[0], last = secs[secs.length - 1];
+      const shrink = (s, dz, k) => {
+        const cx = (s.xa + s.xb) / 2, hw = ((s.xb - s.xa) / 2) * k;
+        return { z: s.z + dz, xa: cx - hw, xb: cx + hw, yt: y0 + (s.yt - y0) * (0.35 + 0.65 * k) };
+      };
+      secs.unshift(shrink(first, -0.012, 0.75), shrink(first, -0.02, 0.35));
+      secs.reverse();
+      secs.unshift(shrink(last, 0.014, 0.75), shrink(last, 0.022, 0.3));
+      secs.reverse();
+
+      const ring = (s, bottom, top, grow) => {
+        const out = [], cx = (s.xa + s.xb) / 2, hw = (s.xb - s.xa) / 2 + grow;
+        const yc = (bottom + top) / 2, hh = (top - bottom) / 2;
+        for (let j = 0; j < 20; j++) {
+          const a = (j / 20) * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
+          const e = sn < 0 ? 0.25 : 0.8; // flat underneath, rounded on top
+          out.push(new THREE.Vector3(cx + hw * Math.sign(c) * Math.abs(c) ** e, yc + hh * Math.sign(sn) * Math.abs(sn) ** e, s.z));
+        }
+        return out;
+      };
+      const loft = (rings) => {
+        const g = new THREE.BufferGeometry(), P = [], I = [], R = rings[0].length;
+        for (const r of rings) for (const p of r) P.push(p.x, p.y, p.z);
+        for (let k = 0; k < rings.length - 1; k++) for (let j = 0; j < R; j++) {
+          const a = k * R + j, b = k * R + ((j + 1) % R), c = a + R, d = b + R;
+          I.push(a, c, b, b, c, d);
+        }
+        for (const [k, flip] of [[0, true], [rings.length - 1, false]]) { // end caps
+          const ctr = new THREE.Vector3(); for (const p of rings[k]) ctr.add(p); ctr.divideScalar(R);
+          const ci = P.length / 3; P.push(ctr.x, ctr.y, ctr.z);
+          for (let j = 0; j < R; j++) { const a = k * R + j, b = k * R + ((j + 1) % R); I.push(...(flip ? [ci, b, a] : [ci, a, b])); }
+        }
+        g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+        g.setIndex(I);
+        g.computeVertexNormals();
+        return g;
+      };
+      const soleTop = y0 + 0.014, soleBot = y0 - 0.012;
+      const rear = secs.filter((s) => s.z <= ballZ + 0.02), front = secs.filter((s) => s.z >= ballZ - 0.02);
+      const ankleTop = ankleY + 0.075;
+      const build = (part, bone) => {
+        if (part.length < 2) return;
+        const g = new THREE.Group();
+        g.add(new THREE.Mesh(loft(part.map((s) => ring(s, y0 - 0.004, Math.min(ankleTop, s.yt + M), M))), upperM));
+        g.add(new THREE.Mesh(loft(part.map((s) => ring(s, soleBot, soleTop, M + 0.004))), soleM));
+        attach(bone, g, new THREE.Vector3(), new THREE.Quaternion());
+        return g;
+      };
+      build(rear, foot);
+      build(front, ball);
+      // the stripe: a bolt of amber along the outside of the shoe
+      const out = Math.sign(fx); // the outer side is away from the body's centre
+      const edge = (s) => (out > 0 ? s.xb : s.xa) + out * (M + 0.002);
+      const mid = rear.slice(2);
+      if (mid.length > 3) {
+        const a = mid[0], b = mid[Math.floor(mid.length * 0.45)], c = mid[mid.length - 1];
+        const hA = Math.min(ankleTop, a.yt + M) - 0.012, lo = y0 + 0.028;
+        const path = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(edge(a), hA, a.z), new THREE.Vector3(edge(b), lo + 0.022, b.z),
+          new THREE.Vector3(edge(b), lo + 0.006, b.z + 0.012), new THREE.Vector3(edge(c), lo, c.z),
+        ], false, 'catmullrom', 0.2);
+        const stripe = new THREE.Mesh(new THREE.TubeGeometry(path, 24, 0.0035, 5, false), glowM);
+        attach(foot, stripe, new THREE.Vector3(), new THREE.Quaternion());
+      }
+    }
   }
 
   // Turn the procedural joints (hero.js) into a pose of the skinned skeleton.
@@ -296,6 +422,12 @@ vGlowAmt = seam;`)
           const f = sL > 0 ? this.shrug.lF : this.shrug.rF, u = sL > 0 ? this.shrug.lU : this.shrug.rU;
           w.premultiply(curlQ.setFromAxisAngle(AX_Y, -f * sL));
           w.premultiply(curlQ.setFromAxisAngle(AX_Z, u * sL));
+        } else if (b === this.ballL || b === this.ballR) {
+          // toes bend up about the foot's own side axis
+          const an = b === this.ballL ? hero.j.legL.an : hero.j.legR.an;
+          procQ(an, tmp);
+          const ax = (this._ax || (this._ax = new THREE.Vector3())).set(1, 0, 0).applyQuaternion(tmp);
+          w.premultiply(curlQ.setFromAxisAngle(ax, -(b === this.ballL ? this.toe.l : this.toe.r)));
         }
       }
       const i = this.core.indexOf(b);

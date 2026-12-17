@@ -11,6 +11,8 @@ export const HERO = {
     visor: 0x4cf2ff,     // cyan visor
     scarf: 0xff7a1a,     // saffron scarf
     line: 0x9ff6ff,      // storm-line (grapple) colour
+    shoe: 0x1d3640,      // trainer uppers
+    sole: 0xd8dde0,      // trainer soles
   },
 };
 
@@ -85,6 +87,17 @@ export const TUNE = {
   zipLaunchFwd: 20,
   launchPerfect: 1.45,
   launchWindow: 0.22,
+
+  // ground slide: C while running fast; jump out of it for a long low hop
+  slideMinSpeed: 7.5,
+  slideBoost: 2.5,
+  slideDecel: 6.5,
+  slideTurn: 1.4,
+  slideTime: 1.15,         // longest slide
+  slideMinTime: 0.35,      // shortest slide once started
+  slideOutTime: 0.45,      // getting back up
+  slideJumpUp: 10,
+  slideJumpFwd: 5,
 
   // landing
   rollSpeedThreshold: 17,

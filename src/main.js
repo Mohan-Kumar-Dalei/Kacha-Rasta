@@ -3,6 +3,7 @@ import { Physics } from './physics.js';
 import { City } from './city.js';
 import { Hero } from './hero.js';
 import { SkinBody } from './skinbody.js';
+import { ClipBank } from './clips.js';
 import { Webs } from './rope.js';
 import { Targets } from './targets.js';
 import { Player } from './player.js';
@@ -54,6 +55,10 @@ if (!new URLSearchParams(location.search).has('mannequin')) {
   hero.skin = new SkinBody(hero);
   hero.skin.load('./models/toofan/toofan_body.gltf').catch((e) => { console.warn('TOOFAN body failed to load, keeping the mannequin', e); hero.skin = null; });
 }
+new ClipBank().load('./anim/moves').then((bank) => {
+  const give = () => { if (hero.skin && hero.skin.ready) hero.skin.clips = bank; else if (hero.skin) setTimeout(give, 200); };
+  give();
+}).catch((e) => console.warn('Baked moves failed to load; the slide uses the procedural pose', e));
 const webs = new Webs(scene, shared);
 const player = new Player(physics, hero, webs);
 player.bound = city.bound - 2;
@@ -83,7 +88,7 @@ respawn();
 targets = new Targets(scene, physics, player, webs, score, sound);
 
 const SFX = { attach: 'attach', release: 'release', jump: 'jump', walljump: 'jump', vault: 'jump', launch: 'jump', boost: 'superjump', superjump: 'superjump', zip: 'zip', webzip: 'webzip',
-  trick: 'trick', wallrun: 'wall', roll: 'roll', heroland: 'heroland', miss: 'miss', step: 'step' };
+  trick: 'trick', wallrun: 'wall', slide: 'slide', slidejump: 'jump', roll: 'roll', heroland: 'heroland', miss: 'miss', step: 'step' };
 player.on((type, data, p) => {
   score.onPlayer(type, data, p);
   if (SFX[type]) sound.play(SFX[type]);
