@@ -17,6 +17,7 @@ import { Sound } from './audio.js';
 import { Hud } from './hud.js';
 import { Score } from './score.js';
 import { Missions } from './missions.js';
+import { installTouch } from './touch.js';
 
 const params = new URLSearchParams(location.search);
 const DEMO = params.has('demo');
@@ -64,6 +65,7 @@ const player = new Player(physics, hero, webs);
 player.bound = city.bound - 2;
 const rig = new CameraRig(camera, physics);
 const input = new Input(renderer.domElement);
+if (isTouch) installTouch(input);
 const spawn = city.spawnPoint();
 const post = new Post(renderer, scene, camera, quality);
 const sound = new Sound();
@@ -152,6 +154,7 @@ addEventListener('keydown', (e) => {
   }
 });
 const clockEl = $('clock');
+const btnInteract = $('btn-interact');
 
 function start() {
   $('menu').classList.add('hidden');
@@ -237,7 +240,12 @@ function advance(dt, inp) {
   world.update(dt);
   clockEl.textContent = world.label();
   if (running) {
-    missions.update(dt, player, inp, camera);
+    const canAct = missions.update(dt, player, inp, camera);
+    if (isTouch) {
+      btnInteract.classList.toggle('hidden', !canAct);
+      const label = missions.rescue.active ? 'GRAB' : 'START';
+      if (btnInteract.textContent !== label) btnInteract.textContent = label;
+    }
     score.update(dt, player);
   }
   hud.setSpeed(player.speed);
