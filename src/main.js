@@ -119,6 +119,7 @@ function showBest() {
   const parts = [];
   if (score.best) parts.push(`Best score ${score.best.toLocaleString()}`);
   if (missions.best) parts.push(`Ring Rush best ${missions.best.toFixed(1)}s`);
+  if (missions.rescue.best) parts.push(`Rescue best ${missions.rescue.best.toFixed(1)}s`);
   $('best').textContent = parts.join('  ·  ');
 }
 showBest();

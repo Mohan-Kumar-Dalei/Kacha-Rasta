@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CITY } from './config.js';
+import { Rescue } from './rescue.js';
 
 // RING RUSH: a timed course of rings strung along the streets. Each ring
 // adds time; clear them all for a bonus based on what's left.
@@ -32,6 +33,11 @@ export class Missions {
     pad.position.copy(this.beaconPos).setY(0.4);
     scene.add(pad);
     this.beacon = [beam, pad];
+
+    // the rescue mission starts from the next crossing along, inside the city
+    const lim = CITY.half - CITY.pitch;
+    const rx = Math.abs(this.beaconPos.x + CITY.pitch) < lim ? this.beaconPos.x + CITY.pitch : this.beaconPos.x - CITY.pitch;
+    this.rescue = new Rescue(scene, city, hud, sound, score, new THREE.Vector3(rx, 0, this.beaconPos.z));
 
     this.ringGeo = new THREE.TorusGeometry(RING_R, 0.32, 10, 48);
     this.matNext = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x9ff6ff).multiplyScalar(2.5) });
@@ -127,17 +133,21 @@ export class Missions {
     }
   }
 
-  cancel() { if (this.active) this._end(false); }
+  cancel() { if (this.active) this._end(false); this.rescue.cancel(); }
+
+  get busy() { return !!this.active || !!this.rescue.active; }
 
   update(dt, player, inp, camera) {
     const a = this.active;
+    if (this.rescue.active) { this._prev.copy(player.pos); return this.rescue.update(dt, player, inp, camera); }
     if (!a) {
-      const near = this.nearStart(player);
-      this.hud.prompt(near ? 'Press G to start RING RUSH' : null);
+      const near = this.nearStart(player), nearR = this.rescue.nearStart(player);
+      this.hud.prompt(near ? 'Press G to start RING RUSH' : nearR ? 'Press G to start ROOFTOP RESCUE' : null);
       if (near && inp.interactPressed) { this.hud.prompt(null); this.start(); }
+      else if (nearR && inp.interactPressed) { this.hud.prompt(null); this.rescue.start(player); }
       this.hud.waypoint(null);
       this._prev.copy(player.pos);
-      return near;
+      return near || nearR;
     }
     a.time -= dt;
     a.elapsed += dt;
