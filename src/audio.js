@@ -140,6 +140,7 @@ export class Sound {
       case 'step': this._noise(t, 0.05, 'lowpass', 1400, 400, 0.05); break;
       case 'land': this._tone(t, 0.18, 'sine', 140, 45, Math.min(0.5, 0.1 + v * 0.02)); this._noise(t, 0.1, 'lowpass', 700, 200, 0.12); break;
       case 'heroland': this._tone(t, 0.5, 'sine', 110, 30, 0.8); this._noise(t, 0.4, 'lowpass', 900, 120, 0.5); break;
+      case 'slide': this._noise(t, 0.7, 'bandpass', 1400, 350, 0.2, 0.9); this._noise(t, 0.25, 'lowpass', 600, 200, 0.15); break;
       case 'roll': this._noise(t, 0.35, 'lowpass', 500, 150, 0.25); break;
       case 'wall': this._noise(t, 0.06, 'lowpass', 1800, 600, 0.12); break;
       case 'trick': this._noise(t, 0.5, 'bandpass', 400, 2400, 0.22, 1.5); break;

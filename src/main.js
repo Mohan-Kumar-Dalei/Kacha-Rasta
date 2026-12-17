@@ -3,6 +3,7 @@ import { Physics } from './physics.js';
 import { City } from './city.js';
 import { Hero } from './hero.js';
 import { SkinBody } from './skinbody.js';
+import { ClipBank } from './clips.js';
 import { Webs } from './rope.js';
 import { Targets } from './targets.js';
 import { Player } from './player.js';
@@ -16,6 +17,7 @@ import { Sound } from './audio.js';
 import { Hud } from './hud.js';
 import { Score } from './score.js';
 import { Missions } from './missions.js';
+import { installTouch } from './touch.js';
 
 const params = new URLSearchParams(location.search);
 const DEMO = params.has('demo');
@@ -54,11 +56,16 @@ if (!new URLSearchParams(location.search).has('mannequin')) {
   hero.skin = new SkinBody(hero);
   hero.skin.load('./models/toofan/toofan_body.gltf').catch((e) => { console.warn('TOOFAN body failed to load, keeping the mannequin', e); hero.skin = null; });
 }
+new ClipBank().load('./anim/moves').then((bank) => {
+  const give = () => { if (hero.skin && hero.skin.ready) hero.skin.clips = bank; else if (hero.skin) setTimeout(give, 200); };
+  give();
+}).catch((e) => console.warn('Baked moves failed to load; the slide uses the procedural pose', e));
 const webs = new Webs(scene, shared);
 const player = new Player(physics, hero, webs);
 player.bound = city.bound - 2;
 const rig = new CameraRig(camera, physics);
 const input = new Input(renderer.domElement);
+if (isTouch) installTouch(input);
 const spawn = city.spawnPoint();
 const post = new Post(renderer, scene, camera, quality);
 const sound = new Sound();
@@ -83,7 +90,7 @@ respawn();
 targets = new Targets(scene, physics, player, webs, score, sound);
 
 const SFX = { attach: 'attach', release: 'release', jump: 'jump', walljump: 'jump', vault: 'jump', launch: 'jump', boost: 'superjump', superjump: 'superjump', zip: 'zip', webzip: 'webzip',
-  trick: 'trick', wallrun: 'wall', roll: 'roll', heroland: 'heroland', miss: 'miss', step: 'step' };
+  trick: 'trick', wallrun: 'wall', slide: 'slide', slidejump: 'jump', roll: 'roll', heroland: 'heroland', miss: 'miss', step: 'step' };
 player.on((type, data, p) => {
   score.onPlayer(type, data, p);
   if (SFX[type]) sound.play(SFX[type]);
@@ -114,6 +121,7 @@ function showBest() {
   const parts = [];
   if (score.best) parts.push(`Best score ${score.best.toLocaleString()}`);
   if (missions.best) parts.push(`Ring Rush best ${missions.best.toFixed(1)}s`);
+  if (missions.rescue.best) parts.push(`Rescue best ${missions.rescue.best.toFixed(1)}s`);
   $('best').textContent = parts.join('  ·  ');
 }
 showBest();
@@ -146,6 +154,7 @@ addEventListener('keydown', (e) => {
   }
 });
 const clockEl = $('clock');
+const btnInteract = $('btn-interact');
 
 function start() {
   $('menu').classList.add('hidden');
@@ -231,7 +240,12 @@ function advance(dt, inp) {
   world.update(dt);
   clockEl.textContent = world.label();
   if (running) {
-    missions.update(dt, player, inp, camera);
+    const canAct = missions.update(dt, player, inp, camera);
+    if (isTouch) {
+      btnInteract.classList.toggle('hidden', !canAct);
+      const label = missions.rescue.active ? 'GRAB' : 'START';
+      if (btnInteract.textContent !== label) btnInteract.textContent = label;
+    }
     score.update(dt, player);
   }
   hud.setSpeed(player.speed);

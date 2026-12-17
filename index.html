@@ -4,6 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#120d1f" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="description" content="TOOFAN — an open-world storm-line swinging game in a neon city." />
   <title>TOOFAN: Neon Bay</title>
   <link rel="stylesheet" href="/src/style.css" />
@@ -30,6 +35,7 @@
       <button data-btn="jump">JUMP</button>
       <button data-btn="zip">ZIP</button>
       <button data-btn="trick">TRICK</button>
+      <button data-btn="dive">DIVE</button>
       <button data-btn="interact" id="btn-interact" class="hidden">START</button>
     </div>
   </div>
@@ -52,11 +58,11 @@
           <b>W A S D</b> move · <b>Mouse</b> look · <b>Hold Left-click / Shift</b> swing, sprint, wall-run<br />
           Let go of a swing while climbing, when the <b>ring</b> lights up, for a perfect release<br />
           <b>Space</b> jump · in the air: <b>web zip</b> · while sprinting: hold for a <b>charged jump</b><br />
-          <b>C</b> dive · <b>Right-click / F</b> zip to the marked edge, <b>Space</b> on arrival to launch<br />
-          <b>E / Middle-click</b> web shot · <b>Q</b> trick (with a direction) · <b>G</b> start mission<br />
+          <b>C</b> dive in the air, slide while running · <b>Right-click / F</b> zip to the marked edge, <b>Space</b> on arrival to launch<br />
+          <b>E / Middle-click</b> web shot · <b>Q</b> trick (with a direction) · <b>G</b> start a mission at a beam (orange: Ring Rush, green: Rooftop Rescue) and grab people<br />
           <b>R</b> respawn · <b>T</b> skip time · <b>Y</b> change weather · <b>Esc</b> pause
         </div>
-        <div class="mob">Left thumb: move · Right thumb: look · Hold <b>SWING</b> in the air to swing</div>
+        <div class="mob">Left thumb: move · Right thumb: look · Hold <b>SWING</b> in the air to swing, on the ground to sprint · <b>DIVE</b> while sprinting to slide · <b>START</b> / <b>GRAB</b> appears at a mission beam</div>
       </div>
       <div id="best"></div>
     </div>

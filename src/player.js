@@ -48,6 +48,7 @@ export class Player {
     this.swingHeading = new THREE.Vector3(0, 0, -1);
     this.swingVar = 0;
     this.swingCount = 0;
+    this.swingBuf = 0;
     this.leapVar = 0;
     this.flow = 0;          // 0..1, built by well-timed releases; raises the top speed
     this.retry = 0;
@@ -77,6 +78,8 @@ export class Player {
     this.trickVariant = 0;
     this.rollT = -1;
     this.heroLandT = -1;
+    this.slideT = -1;       // > 0 while sliding along the ground
+    this.slideOutT = -1;    // getting back up after a slide
     this.shot = null;       // { side, target, t } while a web shot's arm is out
     this.listeners = [];
     this.swingPhase = 0;
@@ -103,8 +106,8 @@ export class Player {
     if (s === 'ground') this.cc.enableSnapToGround(0.4);
     if (s === 'air' && this.state !== 'air') { this.airTime = 0; this.leapVar = (this.leapVar + 1) % 3; }
     if (s === 'ground' || s === 'swing' || s === 'wall' || s === 'perch') this.webZips = 0;
-    if (s !== 'air') this.webZipT = -1;
-    if (s !== 'ground') { this.charging = false; this.charge = 0; this.skidding = false; }
+    if (s !== 'air') { this.webZipT = -1; this.swingBuf = 0; }
+    if (s !== 'ground') { this.charging = false; this.charge = 0; this.skidding = false; this.slideT = -1; this.slideOutT = -1; }
     this.state = s;
     this.stateTime = 0;
   }
@@ -202,11 +205,23 @@ export class Player {
     const T = TUNE;
     if (this.rollT >= 0 && (this.rollT += dt) > T.rollTime) this.rollT = -1;
     if (this.heroLandT >= 0 && (this.heroLandT += dt) > T.heroLandTime) this.heroLandT = -1;
+    if (this.slideOutT >= 0 && (this.slideOutT += dt) > T.slideOutTime) this.slideOutT = -1;
+    if (this.slideT >= 0) return this._slide(dt, inp, cam);
     const sprint = inp.swingHeld || inp.sprintHeld;
     const locked = this.heroLandT >= 0;
     const moving = this.wish.lengthSq() > 0.01 && !locked;
     const target = this.charging ? T.runSpeed * 0.8 : sprint ? T.sprintSpeed : T.runSpeed;
     const hs = Math.hypot(this.vel.x, this.vel.z);
+
+    // slide: drop low and keep the speed
+    if (inp.divePressed && hs > T.slideMinSpeed && !locked && this.rollT < 0 && !this.charging) {
+      const k = Math.min(hs + T.slideBoost, T.sprintSpeed + 4) / hs;
+      this.vel.x *= k; this.vel.z *= k;
+      this.slideT = 0;
+      this.slideOutT = -1;
+      this.emit('slide');
+      return this._slide(dt, inp, cam);
+    }
 
     this.skidding = false;
     if (moving) {
@@ -256,6 +271,31 @@ export class Player {
     this._faceVel(dt, 14);
   }
 
+  _slide(dt, inp, cam) {
+    const T = TUNE;
+    this.slideT += dt;
+    if (this.wish.lengthSq() > 0.01) this._steer(this.wish, T.slideTurn, dt);
+    this._brake(T.slideDecel, dt);
+    this.vel.y = -2;
+    if (inp.jumpPressed) {
+      this.slideT = -1;
+      return this._jump(T.slideJumpUp, T.slideJumpFwd, 'slidejump');
+    }
+    if (inp.zipPressed && this._tryZip(cam)) return;
+    const hs = Math.hypot(this.vel.x, this.vel.z);
+    if (this.slideT > T.slideTime || hs < 4 || (this.slideT > T.slideMinTime && !inp.diveHeld)) {
+      this.slideT = -1;
+      this.slideOutT = 0;
+    }
+    this._move(_c.copy(this.vel).multiplyScalar(dt));
+    if (this.wallHit) this._killInto(this.wallHit);
+    if (!this.grounded) {
+      this.coyote += dt;
+      if (this.coyote > TUNE.coyoteTime) { this.vel.y = 0; this.setState('air'); }
+    } else this.coyote = 0;
+    this._faceVel(dt, 6);
+  }
+
   _brake(a, dt) {
     const hs = Math.hypot(this.vel.x, this.vel.z);
     const k = hs > 0 ? Math.max(0, hs - a * dt) / hs : 0;
@@ -301,12 +341,17 @@ export class Player {
 
     if (inp.zipPressed && this._tryZip(cam)) return;
     if (inp.jumpPressed && this.airTime > 0.12 && this._webZip(cam)) { /* carries on in the air */ }
+    // a press that finds nothing to hold is kept for a moment while the button
+    // stays down, so a line fired a beat early still catches the next wall
+    if (inp.swingPressed) this.swingBuf = T.swingBuffer;
+    else if (!inp.swingHeld && this.swingBuf > 0) { this.swingBuf = 0; this.emit('miss'); }
     const auto = inp.swingHeld && this.retry <= 0 && this.airTime > 0.22 && this.vel.y < T.autoSwingVy;
-    if (inp.swingPressed || auto) {
-      if (this._tryAttach(cam)) return;
-      if (inp.swingPressed) this.emit('miss');
-      this.retry = 0.12;
+    const buffered = this.swingBuf > 0 && this.retry <= 0;
+    if (inp.swingPressed || auto || buffered) {
+      if (this._tryAttach(cam)) { this.swingBuf = 0; return; }
+      this.retry = inp.swingPressed || buffered ? 0.05 : 0.12;
     }
+    if (this.swingBuf > 0 && (this.swingBuf -= dt) <= 0) this.emit('miss');
 
     const prevVy = this.vel.y;
     this._move(_c.copy(this.vel).multiplyScalar(dt));
@@ -958,6 +1003,8 @@ export class Player {
         const hs = Math.hypot(this.vel.x, this.vel.z);
         p.charge = this.charging ? 0.35 + 0.65 * this.charge : 0;
         if (this.heroLandT >= 0) { p.name = 'heroland'; p.t = this.heroLandT; rate = 20; }
+        else if (this.slideT >= 0) { p.name = 'slide'; p.t = this.slideT; p.speed = hs; rate = 16; }
+        else if (this.slideOutT >= 0) { p.name = 'slide-out'; p.t = this.slideOutT; p.speed = hs; }
         else if (this.rollT >= 0) { p.name = 'roll'; p.t = this.rollT / TUNE.rollTime; p.speed = hs; }
         else if (this.skidding) { p.name = 'skid'; p.slope = -0.35; p.speed = hs; }
         else if (hs > 0.6) {

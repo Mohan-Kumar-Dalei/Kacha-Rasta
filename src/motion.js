@@ -450,6 +450,22 @@ export class Motion {
         mode = { f: 4.2, z: 0.85 };
         break;
       }
+      case 'slide':
+      case 'slide-out': {
+        // the skinned body plays the baked slide clip on top (see _skin);
+        // this is the pose under it, and all the mannequin gets
+        const baked = hero.skin && hero.skin.ready && hero.skin.clips;
+        const k = p.name === 'slide' ? smooth(0, 0.18, p.t) : 1 - smooth(0.1, 0.45, p.t);
+        this._stand(0.925, 0.16, -0.02, p);
+        if (!baked) {
+          const L = (n, v) => { g[n] = lerp(g[n], v, k); };
+          L('bodyY', -0.52); L('spineX', -0.55); L('neckX', 0.45);
+          L('lHip', -1.35); L('lKn', 0.12); L('lAn', 0.3); L('rHip', -0.55); L('rKn', 1.7); L('rAn', 0.2);
+          L('lSh', -0.9); L('lShZ', 0.55); L('lEl', -0.6); L('rSh', 0.55); L('rShZ', -0.65); L('rEl', -0.15);
+        }
+        mode = { r: 18 };
+        break;
+      }
       case 'heroland': {
         // one knee and one fist down, other arm thrown back
         this._stand(0.46, 0.3, -0.28, p, 0, 1.0);
@@ -538,6 +554,11 @@ export class Motion {
     const fire = p.shoot ? p.shoot.side : 0;
     sk.grip.l = damp(sk.grip.l, fire > 0 ? 0.15 : holdL ? 1.05 : relax, 16, dt);
     sk.grip.r = damp(sk.grip.r, fire < 0 ? 0.15 : holdR ? 1.05 : relax, 16, dt);
+    // baked clips over the procedural pose: the ground slide and getting up
+    let ov = null;
+    if (p.name === 'slide') ov = { name: 'slide_in', t: 0.22 + p.t, w: smooth(0, 0.12, p.t) };
+    else if (p.name === 'slide-out') ov = { name: 'slide_out', t: p.t, w: 1 - smooth(0.3, 0.45, p.t) };
+    sk.overlay = ov;
     sk.update();
   }
 }

@@ -53,8 +53,9 @@ body.touch #hud-ammo { display: none; }
 #stick-zone { position: absolute; left: 0; bottom: 0; width: 45%; height: 70%; pointer-events: auto; }
 #stick { position: absolute; width: 120px; height: 120px; margin: -60px; border-radius: 50%; border: 2px solid #9ff6ff55; background: #ffffff10; left: 90px; top: calc(100% - 100px); }
 #knob { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px; border-radius: 50%; background: #9ff6ff55; }
-#look-zone { position: absolute; right: 0; top: 0; width: 55%; height: 100%; pointer-events: auto; }
-#buttons { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: 18px; width: 220px; height: 200px; }
+#look-zone { position: absolute; right: 0; top: 64px; width: 55%; height: calc(100% - 64px); pointer-events: auto; } /* leaves the pause button free */
+#touch, #touch * { touch-action: none; -webkit-touch-callout: none; }
+#buttons { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: 260px; height: 220px; }
 #buttons button { position: absolute; pointer-events: auto; border-radius: 50%; border: 2px solid #ffa21f88; background: #120d1fb0; color: var(--text); font-weight: 800; font-size: 12px; letter-spacing: 1px; }
 #buttons button.on { background: #ffa21f66; }
 #buttons [data-btn="swing"] { right: 0; bottom: 30px; width: 96px; height: 96px; font-size: 15px; border-color: var(--cyan); }
@@ -62,6 +63,7 @@ body.touch #hud-ammo { display: none; }
 #buttons [data-btn="zip"] { right: 110px; bottom: 82px; width: 60px; height: 60px; }
 #buttons [data-btn="trick"] { right: 20px; bottom: 136px; width: 56px; height: 56px; }
 #buttons [data-btn="interact"] { right: 180px; bottom: 150px; width: 64px; height: 64px; border-color: #5dff7a; }
+#buttons [data-btn="dive"] { right: 186px; bottom: 44px; width: 58px; height: 58px; font-size: 11px; }
 
 /* ---------- Menu ---------- */
 #menu { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 30%, #2a1b38ee, #07060df2); z-index: 10; padding: 16px; }
