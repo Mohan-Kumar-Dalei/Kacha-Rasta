@@ -148,7 +148,7 @@ export class Vehicle {
 
     // ---- wheels: find the ground ----
     let contacts = 0, hit = 0;
-    const gm = 0.6, MF = gr.mud;
+    const gm = 0.6, MF = gr.mud, pull = !S.bike && this.awd && this.nd > 2 ? 0.84 + (this.lock ? 0.08 : 0) + (this.low ? 0.08 : 0) : 0, mudK = Math.max(S.mudK, pull * 1.45), belly = S.hull[0][4] - S.hull[0][1]; // all wheels pulling: it claws its way out of mud that holds two wheels fast
     for (const q of W) {
       const st = q.a.steer * this.st; q.steer = st;
       const cs = Math.cos(st), sn = Math.sin(st);
@@ -179,22 +179,23 @@ export class Vehicle {
       if (solid) { q.soft = false; q.wall = 0; q.fresh = 0; mu = 1.0; stiff = 1; roll = 0.012; q.mud = 0; q.surf = 2; q.hard = 1; q.tar = 0; q.mix.fill(0); q.mix[2] = 1; }
       else {
         let top = 0; q.surf = 4;
-        for (let i = 0; i < 5; i++) { mu += MU[i] * mix[i] * (i === 1 ? S.mudK : 1); stiff += STIFF[i] * mix[i]; roll += ROLL[i] * mix[i]; if (mix[i] > top) { top = mix[i]; q.surf = i; } }
+        for (let i = 0; i < 5; i++) { mu += MU[i] * mix[i] * (i === 1 ? mudK : 1); stiff += STIFF[i] * mix[i]; roll += ROLL[i] * mix[i]; if (mix[i] > top) { top = mix[i]; q.surf = i; } }
         if (mix.tar) { mu = lerp(mu, 1.06, mix.tar); stiff = lerp(stiff, 1, mix.tar); roll = lerp(roll, 0.011, mix.tar); if (mix.tar > 0.7) q.surf = 2; }
         best += gr.grit(bx, bz, mix) * (1 - 0.85 * mix.tar);
         // soft ground gives way under load; a spinning wheel digs itself in
         const load = clamp(q.N / (q.r * q.a.w * 62000), 0.3, 1.7);
         q.mud = mix[1]; q.hard = Math.max(mix[2], mix.tar > 0.7 ? 1 : 0); for (let i = 0; i < 5; i++) q.mix[i] = mix[i]; q.tar = mix.tar;
-        const dp = mix[1] > 0.3 && gr.deep ? gr.deep(bx, bz) * mix[1] : 0; q.deep = dp; q.dig = clamp(q.dig + (mix[1] * 0.05 * (1 + 1.6 * dp) / S.mudK + mix[3] * 0.028) * clamp(Math.abs(q.slip) - 0.8, 0, 6) * h - q.dig * Math.abs(vf) * 0.5 * h, 0, q.r * (MF ? 0.6 + 0.45 * dp : 0.42));
-        sink = ((mix[1] * (MF ? 0.15 + 0.27 * dp : 0.12)) / S.mudK + mix[3] * 0.045) * load + q.dig;
+        const dp = mix[1] > 0.3 && gr.deep ? gr.deep(bx, bz) * mix[1] : 0; q.deep = dp; q.dig = clamp(q.dig + (mix[1] * 0.05 * (1 + 1.6 * dp) * (1 - 0.8 * pull) / mudK + mix[3] * 0.028) * clamp(Math.abs(q.slip) - 0.8, 0, 6) * h - q.dig * Math.abs(vf) * 0.5 * h, 0, Math.max(q.dig - h * 0.25, q.r * (MF ? (0.6 + 0.45 * dp) * (1 - 0.7 * pull) : 0.42)));
+        sink = ((mix[1] * (MF ? 0.15 + 0.27 * dp * (1 - 0.35 * pull) : 0.12)) / mudK + mix[3] * 0.045) * load + q.dig;
+        if (pull && mix[1] > 0.3) sink = Math.min(sink, Math.max(0.05, belly * 0.45)); // and stays up off its belly
         q.sink += (sink - q.sink) * Math.min(1, 9 * h); q.fresh = q.sink;
         if (q.soft) { q.fresh = clamp(q.sink + MF.at(bx, bz), 0, q.sink); const w = q.a.w * 0.5 + 0.14; q.wall = clamp((MF.at(bx - L[0] * w, bz - L[2] * w) - MF.at(bx + L[0] * w, bz + L[2] * w)) * 1.3, -0.35, 0.35); } else { best -= q.sink; q.wall = 0; }
         q.soft = !!MF && (mix[1] > 0.12 || mix[3] > 0.3) && mix.tar < 0.5;
       }
-      mu *= S.tyre * (1 - 0.46 * (solid ? 0 : q.deep || 0)); // nothing to hold on to in the deep mud
+      mu *= S.tyre * (1 - 0.46 * (1 - 0.9 * pull) * (solid ? 0 : q.deep || 0)); // nothing to hold on to in the deep mud
       const lastC = q.c;
       q.grounded = best > 0;
-      q.mu = mu; q.stiff = stiff; q.roll = roll + q.fresh * (0.5 + 0.9 * (solid ? 0 : q.deep || 0)) + q.sink * (0.1 + 0.72 * (solid ? 0 : q.deep || 0)); 
+      q.mu = mu; q.stiff = stiff; q.roll = roll + (q.fresh * (0.5 + 0.9 * (solid ? 0 : q.deep || 0)) + q.sink * (0.1 + 0.72 * (solid ? 0 : q.deep || 0))) * (1 - 0.6 * pull); 
       q.fxd = [fx, fy, fz];
       if (!q.grounded) { q.N = 0; q.c += (0 - q.c) * Math.min(1, 12 * h); q.slip *= 0.9; q.slipLat *= 0.9; q.bx = q.by = 0; q.px = hx - U[0] * q.r; q.py = hy - U[1] * q.r; q.pz = hz - U[2] * q.r; continue; }
       contacts++;
@@ -225,7 +226,7 @@ export class Vehicle {
     }
 
     // ---- wheels: tyres and driveline, in finer steps ----
-    const sub = 4, hs = h / sub, lockT = this.lock ? 1 : S.bike ? 1 : 0.16;
+    const sub = 4, hs = h / sub, lockT = this.lock ? 1 : S.bike ? 1 : pull && W.some((q) => q.mud > 0.3) ? 0.6 : 0.16;
     const hand = C.hand, brakeT = (this.brk * this.brakeT) / W.length;
     for (const q of W) {
       q.ax = q.ay = 0;
