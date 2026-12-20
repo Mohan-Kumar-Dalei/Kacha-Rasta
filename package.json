@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "start": "node server/index.js",
+    "local": "vite build && node --env-file-if-exists=.env tools/local.mjs",
     "test": "node tools/sim.mjs"
   },
   "dependencies": {

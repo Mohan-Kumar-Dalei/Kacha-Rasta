@@ -1,6 +1,8 @@
 import http from 'node:http';
 import { createReadStream, readFileSync, statSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
+import { spawn } from 'node:child_process';
+import { networkInterfaces } from 'node:os';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { attach } from './ws.js';
@@ -22,4 +24,11 @@ const server = http.createServer((req, res) => {
   }
   res.writeHead(200, { ...head, 'content-length': s.size }); createReadStream(f).pipe(res);
 });
-attach(server); server.listen(port, () => console.log(`KACCHA RASTA  http://localhost:${port}`));
+attach(server);
+server.on('error', (e) => { console.log(e.code === 'EADDRINUSE' ? `The game is already running: http://localhost:${port}` : e.message); if (e.code === 'EADDRINUSE' && process.env.KR_LOCAL) open(); else process.exitCode = 1; setTimeout(() => process.exit(), 800); });
+function open() { if (process.platform === 'win32' && !process.env.KR_QUIET) spawn('cmd', ['/c', 'start', '', `http://localhost:${port}`], { detached: true, stdio: 'ignore' }).unref(); }
+server.listen(port, () => {
+  console.log(`\n  KACCHA RASTA is running.\n\n  On this computer:       http://localhost:${port}`); const L = Object.entries(networkInterfaces()).filter(([n]) => !/virtual|vethernet|vmware|wsl|loopback/i.test(n)).flatMap(([, a]) => a).filter((a) => a.family === 'IPv4' && !a.internal && /^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./.test(a.address));
+  for (const a of L) console.log(`  Friends on your Wi-Fi:  http://${a.address}:${port}`);
+  if (process.env.KR_LOCAL) { console.log('\n  Accounts and progress are kept in the data folder of this computer.\n  Keep this window open while you play. Close it to stop the game.\n'); open(); }
+});

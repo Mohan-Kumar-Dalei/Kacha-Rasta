@@ -16,7 +16,7 @@ import { TRICKS } from './poses.js';
 // the line shortens by itself when the street gets close.
 const G = 16, R0 = 0.3, HH = 0.56, MID = R0 + HH, C0 = 0.95, MASK = groups(GROUPS.car, GROUPS.terrain | GROUPS.solid | GROUPS.car), WALL = groups(GROUPS.car, GROUPS.solid);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (x, a, b) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, DEG = Math.PI / 180;
-export const ANIMS = ['idle', 'walk', 'run', 'sprint', 'jump', 'air', 'land', 'swim', 'punch', 'climb', 'wallup', 'wallside', 'swingL0', 'swingR0', 'swingL1', 'swingR1', 'swingL2', 'swingR2', 'leapL0', 'leapR0', 'leapL1', 'leapR1', 'leapL2', 'leapR2', 'fall', 'dive', 'burst', 'zip', 'perch', 'cling', 'trick0', 'trick1', 'trick2', 'trick3', 'trick4', 'roll', 'slide', 'skid', 'charge', 'heroland', 'wide', 'bigleap', 'dash', 'glide', 'slam', 'fly', 'talk', 'phone', 'stroll', 'fold', 'sit'];
+export const ANIMS = ['idle', 'walk', 'run', 'sprint', 'jump', 'air', 'land', 'swim', 'punch', 'climb', 'wallup', 'wallside', 'swingL0', 'swingR0', 'swingL1', 'swingR1', 'swingL2', 'swingR2', 'leapL0', 'leapR0', 'leapL1', 'leapR1', 'leapL2', 'leapR2', 'fall', 'dive', 'burst', 'zip', 'perch', 'cling', 'trick0', 'trick1', 'trick2', 'trick3', 'trick4', 'roll', 'slide', 'skid', 'charge', 'heroland', 'wide', 'bigleap', 'dash', 'glide', 'slam', 'fly', 'talk', 'phone', 'stroll', 'fold', 'wave', 'sit'];
 
 const STEP = { ground: 'sGround', air: 'sAir', swing: 'sSwing', wall: 'sWall', zip: 'sZip', perch: 'sPerch', fly: 'sFly' };
 
@@ -85,7 +85,7 @@ export class Walker {
   // i: { f, s (-1..1), run, jump, up, down, downP, power, powerP, zip, trick, yaw, pitch, aim, eye }
   step(dt, i) {
     dt = Math.min(dt, 0.04); const p = this.pos, v = this.vel, pw = this.pw, fx = Math.sin(i.yaw), fz = Math.cos(i.yaw), l = Math.hypot(i.f, i.s) || 1, mag = Math.min(1, Math.hypot(i.f, i.s)), wx = (fx * i.f + fz * i.s) / l, wz = (fz * i.f - fx * i.s) / l; // i.s: + is left
-    this.T += dt; this.waveT = (this.waveT || 0) - dt; this.retry -= dt; this.vault -= dt; if (this.landT >= 0 && (this.landT += dt) > (this.landK === 'roll' ? 0.5 : this.landK === 'land' ? 0.2 : 0.62)) this.landT = -1; this.flow = Math.max(0, this.flow - dt * (this.state === 'ground' ? 0.35 : 0.03)); this.deep = p.y < -0.9 && this.ground.height(p.x, p.z) < -1.1;
+    this.T += dt; this.waveT = (this.waveT || 0) - dt; if (this.state !== 'air' && this.state !== 'fly') this.twice = 0; if (this.surgeT >= 0 && (this.surgeT += dt) > 0.95) this.surgeT = -1; this.retry -= dt; this.vault -= dt; if (this.landT >= 0 && (this.landT += dt) > (this.landK === 'roll' ? 0.5 : this.landK === 'land' ? 0.2 : 0.62)) this.landT = -1; this.flow = Math.max(0, this.flow - dt * (this.state === 'ground' ? 0.35 : 0.03)); this.deep = p.y < -0.9 && this.ground.height(p.x, p.z) < -1.1;
     const W = { wx, wz, mag, fx, fz }; this[STEP[this.state]](dt, i, W); this.look(dt, i, W);
   }
 
@@ -124,9 +124,9 @@ export class Walker {
       if (i.zip && this.zipTo(i)) return; if (i.jump && this.airT > 0.12) this.burst(i, wx, wz, mag);
       if (i.powerP) this.buf = 0.3; else if (!i.power && this.buf > 0) { this.buf = 0; this.say('miss'); } const auto = i.power && this.retry <= 0 && this.airT > 0.22 && v.y < 1; if (i.powerP || auto || (this.buf > 0 && this.retry <= 0)) { if (this.attach(i, wx, wz, mag)) { this.buf = 0; return; } this.retry = 0.08; } if (this.buf > 0 && (this.buf -= dt) <= 0) this.say('miss');
     } else if (pw === 1) {
-      if (i.jump && this.airT > 0.1 && !this.slamming) { this.to('fly'); this.big = false; this.boost = this.bank = 0; return this.surge(i, fx, fz); }
+      if (i.jump && this.airT > 0.1 && !this.slamming) { if (!this.twice) this.second(i, wx, wz, mag); else { this.to('fly'); this.big = false; this.boost = this.bank = 0; return this.surge(i, fx, fz); } }
       if (i.zip && !this.slamming && high > 2.5) { this.slamming = true; this.trickT = -1; v.x *= 0.25; v.z *= 0.25; v.y = Math.min(v.y, -44); this.say('slamstart'); }
-    }
+    } else if (pw === 2 && i.jump && this.airT > 0.12 && !this.twice) this.second(i, wx, wz, mag);
     this.cap(this.top + 16, dt); const fall = v.y; this.move(v.x * dt, v.y * dt, v.z * dt);
     if (this.wallHit && this.vault <= 0) { const n = this.wallHit, into = -(v.x * n.x + v.z * n.z), want = -(wx * n.x + wz * n.z) * mag, s = Math.hypot(v.x, v.y, v.z), tx = v.x + n.x * into, tz = v.z + n.z * into, tg = Math.hypot(tx, tz); if (pw === 0 && !this.slamming && high > 1 && (want > 0.3 || into > 0.55 * s || (tg > 7 && mag > 0.2 && (wx * tx + wz * tz) / tg > 0.5)) && this.hard(n)) return this.enter(n, i); this.slideOff(n); }
     if (this.on && v.y <= 0.5) this.land(fall);
@@ -202,11 +202,13 @@ export class Walker {
 
   // ---- flight ----
   toggleFly() { const v = this.vel; if (this.state === 'fly') { this.to('air'); this.big = true; this.leapT = 0.8; this.say('drop'); return; } const g = this.state === 'ground'; this.to('fly'); this.slamming = this.big = false; this.boost = this.bank = 0; v.y = Math.max(v.y, g ? 10 : 2); this.say('fly'); }
-  // every press of Space is a wave: up and onward, and stronger the faster they follow each other
-  surge(i, fx, fz) { const v = this.vel, k = (this.waves = this.waveT > 0 ? Math.min(8, this.waves + 1) : 1), cp = Math.cos(i.pitch), go = Math.hypot(i.f, i.s) > 0.1 ? 10 + 6 * k : 0; v.y = Math.max(v.y, 0) * 0.6 + 19 + 5 * k + Math.sin(i.pitch) * go * 0.6; v.x += fx * cp * go; v.z += fz * cp * go; if (go) this.boost = Math.min(1, this.boost + 0.25); this.waveT = 1.5; this.say('surge'); }
+  // every press of Space is a wave: onward where you look, and stronger the faster they follow each other
+  surge(i, fx, fz) { const v = this.vel, k = (this.waves = this.waveT > 0 ? Math.min(8, this.waves + 1) : 1), cp = Math.cos(i.pitch), go = 16 + 6 * k; v.x += fx * cp * go; v.y += Math.sin(i.pitch) * go; v.z += fz * cp * go; this.boost = Math.min(1, this.boost + 0.3); this.waveT = 1.5; this.surgeT = 0; this.sd = [fx * cp, Math.sin(i.pitch), fz * cp]; this.say('surge'); }
+  // Space again in the middle of a leap: a wave off the hands and up to the highest point of all
+  second(i, wx, wz, mag) { const v = this.vel; this.twice = 1; this.waves = 5; this.surgeT = 0; this.sd = [0, 1, 0]; v.y = 46; v.x += wx * mag * 8; v.z += wz * mag * 8; this.big = true; this.leapT = 0; this.trickT = -1; this.glide = 0; this.say('surge'); }
   sFly(dt, i, { fx, fz }) {
     if (i.jump && this.T > 0.05) this.surge(i, fx, fz);
-    const v = this.vel, p = this.pos, go = i.run && i.f > 0.2; if (go && this.boost < 0.15 && Math.hypot(v.x, v.y, v.z) > 10 && !this.bo) { this.bo = 1; this.say('boom'); } if (!go) this.bo = 0; this.boost += ((go ? 1 : 0) - this.boost) * (1 - Math.exp(-(go ? 2.2 : 3.5) * dt)); const sp = lerp(22, 64, this.boost) * (this.waveT > 0 ? 1 + 0.12 * this.waves : 1), cp = Math.cos(i.pitch); let x = 0, y = 0, z = 0; if (i.f > 0) { x = fx * cp * sp; y = Math.sin(i.pitch) * sp; z = fz * cp * sp; } else if (i.f < 0) { x = -fx * 10; z = -fz * 10; } const side = i.s * 22 * (0.55 + 0.3 * this.boost); x += fz * side; z -= fx * side; y += ((i.up ? 1 : 0) - (i.down ? 1 : 0)) * 14; const idle = Math.hypot(x, y, z) < 0.1; if (idle) y = Math.sin(this.T * 1.9) * 0.35;
+    const v = this.vel, p = this.pos, go = i.run && i.f > 0.2; if (go && this.boost < 0.15 && Math.hypot(v.x, v.y, v.z) > 10 && !this.bo) { this.bo = 1; this.say('boom'); } if (!go) this.bo = 0; this.boost += ((go ? 1 : 0) - this.boost) * (1 - Math.exp(-(go ? 2.2 : 3.5) * dt)); const sp = lerp(22, 64, this.boost) * (this.waveT > 0 ? 1 + 0.12 * this.waves : 1), cp = Math.cos(i.pitch); let x = 0, y = 0, z = 0; if (i.f > 0) { x = fx * cp * sp; y = Math.sin(i.pitch) * sp; z = fz * cp * sp; } else if (i.f < 0) { x = -fx * 10; z = -fz * 10; } const side = i.s * 22 * (0.55 + 0.3 * this.boost); x += fz * side; z -= fx * side; y -= i.down ? 14 : 0; const idle = Math.hypot(x, y, z) < 0.1; if (idle) y = Math.sin(this.T * 1.9) * 0.35;
     const r = lerp(2.4, 1.5, this.boost) * (idle ? 1.3 : 1), vs = Math.hypot(v.x, v.y, v.z), ws = Math.hypot(x, y, z); let turned = false;
     if (vs > 4 && ws > 4) { const ax = v.x / vs, ay = v.y / vs, az = v.z / vs, bx = x / ws, by = y / ws, bz = z / ws, a = Math.acos(clamp(ax * bx + ay * by + az * bz, -1, 1)); if (a < 2.4) { const t = Math.min(1, (lerp(2.6, 1.5, this.boost) * dt) / Math.max(a, 1e-4)), s = Math.sin(a) || 1, k0 = a > 1e-3 ? Math.sin((1 - t) * a) / s : 1 - t, k1 = a > 1e-3 ? Math.sin(t * a) / s : t, m = vs + (ws - vs) * (1 - Math.exp(-r * dt)), q = 1 - Math.exp(-r * 0.35 * dt); v.x = (ax * k0 + bx * k1) * m; v.y = (ay * k0 + by * k1) * m; v.z = (az * k0 + bz * k1) * m; v.x += (x - v.x) * q; v.y += (y - v.y) * q; v.z += (z - v.z) * q; turned = true; } } // the path bends, the speed stays
     if (!turned) { const k = 1 - Math.exp(-r * dt); v.x += (x - v.x) * k; v.y += (y - v.y) * k; v.z += (z - v.z) * k; } const alt = p.y - this.ground.height(p.x, p.z); if (alt > 420 && v.y > 0) v.y *= Math.exp(-5 * dt);
@@ -227,6 +229,7 @@ export class Walker {
       const n = this.n; if (this.mode === 'side') { A = 'wallside'; r = Math.min(2.1, this.ws / 7.086); const hx = n.z * this.dir, hz = -n.x * this.dir; tw = Math.atan2(hx, hz); roll = -Math.asin(clamp((n.x * Math.cos(tw) - n.z * Math.sin(tw)) * 0.87, -1, 1)); tilt = 0.05; q = 12; rate = 14; } else { tw = Math.atan2(-n.x, -n.z); rate = 14; q = 10; if (v.y > 5.2) { A = 'wallup'; r = Math.min(2, v.y / 6); tilt = -0.95; } else if (all > 0.7) { A = 'climb'; r = clamp(Math.abs(v.y) > 0.5 ? v.y / 4.2 : 0.6, -0.95, 2); } else A = 'cling'; }
     } else if (S === 'zip') { A = 'zip'; r = this.T; const e = Math.atan2(v.y, sp); tilt = (Math.PI / 2 - e) * 0.8 * ease(Math.hypot(this.zt.x - p.x, this.zt.y - p.y, this.zt.z - p.z), 3, 12); q = 12; rate = 14; } else if (S === 'perch') { A = 'perch'; tw = Math.atan2(this.pn.x, this.pn.z); rate = 14; }
     else if (S === 'fly') { A = 'fly'; r = this.boost; const a = Math.atan2(sp, v.y >= 0 ? v.y : -v.y * 0.5); tilt = Math.min(a, lerp(0.9, 1.28, this.boost)) * ease(all, 2, 14); if (!(i.f > 0.2 && sp > 3)) tw = i.yaw; rate = lerp(5, 3, this.boost); q = 4; const d = wrap(tw - this.yaw) * rate, side = v.x * Math.cos(i.yaw) - v.z * Math.sin(i.yaw); this.bank += (clamp(d * Math.min(sp, 40) * 0.016 + side * 0.018, -0.75, 0.75) - this.bank) * (1 - Math.exp(-4 * dt)); roll = -this.bank; }
+    if (this.surgeT >= 0 && (S === 'fly' || S === 'air')) { A = 'wave'; r = this.surgeT; }
     void mag; this.yaw += wrap(tw - this.yaw) * Math.min(1, rate * dt); this.fwd = [Math.sin(this.yaw), 0, Math.cos(this.yaw)]; this.anim = A; this.rate = r; const k = 1 - Math.exp(-q * dt); this.lean[0] += (tilt - this.lean[0]) * k; this.lean[1] += (roll - this.lean[1]) * k;
   }
 }

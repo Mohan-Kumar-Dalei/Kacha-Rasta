@@ -50,9 +50,9 @@ async function loadWho(base) {
       const b = (B[k] = new THREE.Bone()); b.name = k; const D = new Q(), nx = after(k); if (nx && J[nx]) { const a = mine[nx].p.clone().sub(mine[k].p).normalize(), c = J[nx].clone().sub(J[k]).normalize(); D.setFromUnitVectors(a, c); } else if (/^thumb_03|^(index|middle|ring|pinky)_03/.test(k)) D.copy(B[mine[k].up].D); else if (/^(foot|ball)_/.test(k)) { const s = k.slice(-1), a = mine['ball_' + s].p.clone().sub(mine['foot_' + s].p), c = J['ball_' + s].clone().sub(J['foot_' + s]); D.setFromAxisAngle(new V(0, 1, 0), Math.atan2(c.x, c.z) - Math.atan2(a.x, a.z)); }
       b.D = D; b.W = D.clone().multiply(mine[k].q); const up = k === 'pelvis' ? null : B[mine[k].up], uq = (up ? up.W : T.rootQ).clone().invert(); b.quaternion.copy(uq).multiply(b.W); b.position.copy(J[k]).sub(up ? J[mine[k].up] : new V()).applyQuaternion(uq); (up || rig).add(b);
     }
-    g.clearGroups(); const mats = w.g.map(([from, count, name], i) => { g.addGroup(from, count, i); const see = name === 'opacity'; return new THREE.MeshStandardMaterial({ name, map: tex(`${id}_${name}.jpg`, true), normalMap: see ? null : tex(`${id}_${name}_n.jpg`), roughness: name === 'head' ? 0.62 : name === 'helmet' ? 0.35 : 0.86, envMapIntensity: 0.7, side: see ? THREE.DoubleSide : THREE.FrontSide, opacity: see ? 0.35 : 1, transparent: see }); });
+    g.clearGroups(); const mats = w.g.map(([from, count, name], i) => { g.addGroup(from, count, i); const see = name === 'opacity'; if (name === 'suit') return NONE; return new THREE.MeshStandardMaterial({ name, map: tex(`${id}_${name}.jpg`, true), normalMap: see ? null : tex(`${id}_${name}_n.jpg`), roughness: name === 'head' ? 0.62 : name === 'helmet' ? 0.35 : 0.86, envMapIntensity: 0.7, side: see ? THREE.DoubleSide : THREE.FrontSide, opacity: see ? 0.35 : 1, transparent: see }); });
     const mesh = new THREE.SkinnedMesh(g, mats); mesh.name = 'body'; root.add(mesh); root.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(ix.bones.map((k) => B[k])), new THREE.Matrix4()); for (const k of order) { delete B[k].D; delete B[k].W; }
-    W[id] = { id, root, mats, body: 'body', eyes: '', brows: '', curl: T.curl, rootQ: T.rootQ, pelvis0: B.pelvis.position.clone(), hip: J.thigh_l.y, dims: T.dims }; neutral(W[id]);
+    W[id] = { id, root, mats, body: 'body', eyes: '', brows: '', curl: T.curl, rootQ: T.rootQ, pelvis0: B.pelvis.position.clone(), hip: J.thigh_l.y, dims: w.dims || T.dims }; neutral(W[id]);
   }));
 }
 // where every bone points when standing to attention, arms straight down: poses written in angles start here
@@ -81,20 +81,15 @@ function sample(name, t, out) {
 // look: { skin, hair, top, under, pants, shoe, kind } kind: 0 T-shirt, 1 shirt with rolled sleeves,
 // 2 suit and tie, 3 long kurta, 4 power suit (top/under are its two colours, mark 0..2)
 const C3 = (h) => new THREE.Color(h);
-// the ring of the athletic neck just below the jaw: middle (z), half width, half depth
-function ring() {
-  if (T.ring) return T.ring; const a = T.suit.attributes.position, y0 = T.dims.neck; let x = 0, z0 = 9, z1 = -9; for (let i = 0; i < a.count; i++) { const y = a.getY(i) - y0; if (y < 0.082 || y > 0.112 || Math.abs(a.getX(i)) > 0.1) continue; const z = a.getZ(i); x = Math.max(x, Math.abs(a.getX(i))); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-  x = Math.min(0.076, Math.max(0.066, x)); const c = z0 + x * 1.04; return (T.ring = new THREE.Vector3(c, x, x * 1.04));
-}
-function dress(look, baked) {
-  const d = T.dims, power = look.kind === 4, m = new THREE.MeshStandardMaterial({ roughness: 0.8, normalMap: T.normal, normalScale: new THREE.Vector2(power ? 1 : 0.35, power ? 1 : 0.35), envMapIntensity: 0.8 });
+function dress(look, baked, t = T) {
+  const d = t.dims, power = look.kind === 4, m = new THREE.MeshStandardMaterial({ roughness: 0.8, normalMap: power ? null : T.normal, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 0.8 });
   m.defines = { ...(baked ? { BAKED: 1 } : {}) };
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uD: { value: new THREE.Vector4(d.ankle, d.wrist, d.pelvis, d.neck) }, uH: { value: new THREE.Vector2(d.head, d.eye) }, uSkin: { value: C3(look.skin) }, uHair: { value: C3(look.hair) }, uTop: { value: C3(look.top) }, uUnder: { value: C3(look.under ?? 0xf0ece0) }, uPants: { value: C3(look.pants) }, uShoe: { value: C3(look.shoe) }, uKind: { value: look.kind }, uMark: { value: look.mark || 0 }, uRing: { value: power ? ring() : new THREE.Vector3(0, 1, 1) } });
+    Object.assign(s.uniforms, { uD: { value: new THREE.Vector4(d.ankle, d.wrist, d.pelvis, d.neck) }, uH: { value: new THREE.Vector2(d.head, d.eye) }, uSkin: { value: C3(look.skin) }, uHair: { value: C3(look.hair) }, uTop: { value: C3(look.top) }, uUnder: { value: C3(look.under ?? 0xf0ece0) }, uPants: { value: C3(look.pants) }, uShoe: { value: C3(look.shoe) }, uKind: { value: look.kind }, uMark: { value: look.mark || 0 } });
     const regions = `float ax=abs(p.x), ankle=uD.x, wrist=uD.y, pelvis=uD.z, neck=uD.w; float arm=step(.215,ax)*step(neck-.34,p.y), leg=(1.-arm)*step(p.y,pelvis-.02), head=step(neck+.03,p.y)*(1.-arm), torso=(1.-arm)*(1.-leg)*(1.-head);
       float slv=uKind<.5?.43:uKind<1.1?.56:uKind>3.5?9.:wrist-.015; float sleeve=arm*step(ax,slv); float scalp=head*max(smoothstep(uH.y+.052,uH.y+.07,p.y+min(0.,p.z-.06)*-.35),step(uH.y-.045,p.y)*smoothstep(.0,-.02,p.z-(p.y-uH.y)*.2)); float sole=step(p.y,.02), boot=leg*step(p.y,ankle+(uKind>3.5?.26:.02));`;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      varying vec3 vBP,vBN; uniform vec4 uD; uniform vec2 uH; uniform float uKind; uniform vec3 uRing;
+      varying vec3 vBP,vBN; uniform vec4 uD; uniform vec2 uH; uniform float uKind;
       #ifdef BAKED
       attribute vec3 bp,bn;
       #endif
@@ -107,15 +102,14 @@ function dress(look, baked) {
       #endif
       vBP=p; ${regions}
       if(uKind<3.5){ float lo=step(pelvis-(uKind>2.5?.42:uKind>1.5?.14:.07),p.y); float shirt=max(max(torso,sleeve),leg*lo*step(.0,1.-head)); float out1=shirt*(uKind>1.5?.017:.011)+leg*(1.-boot)*(.011+.014*smoothstep(pelvis-.2,ankle,p.y)); out1+=shirt*leg*lo*(uKind>2.5?.035*smoothstep(pelvis,pelvis-.42,p.y):.008);
-        out1+=.003*sin(p.y*70.+p.x*30.)*(shirt+leg)*.5; transformed+=normal*out1; transformed+=normal*scalp*(.016+.012*hsh(floor(p*90.))*step(uH.y+.05,p.y)); transformed+=normal*boot*.008; }
-      else { transformed+=normal*boot*.009; vec2 q=vec2(p.x,p.z-uRing.x)/uRing.yz; float l=length(q); if(l>1.) transformed.xz-=(q-q/l)*uRing.yz*smoothstep(neck+.012,neck+.058,p.y)*step(ax,.2); }`);
+        out1+=.003*sin(p.y*70.+p.x*30.)*(shirt+leg)*.5; transformed+=normal*out1; transformed+=normal*scalp*(.016+.012*hsh(floor(p*90.))*step(uH.y+.05,p.y)); transformed+=normal*boot*.008; }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vBP,vBN; uniform vec4 uD; uniform vec2 uH; uniform float uKind,uMark; uniform vec3 uSkin,uHair,uTop,uUnder,uPants,uShoe; float gR=.8,gGlow=0.; float fr0(float z){ return step(0.,z); }
       float bd(float x,float w){ return 1.-smoothstep(w*.6,w,abs(x)); }
       float nh(vec3 p){ p=fract(p*.3183+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); } float nn(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(nh(i),nh(i+vec3(1,0,0)),f.x),mix(nh(i+vec3(0,1,0)),nh(i+vec3(1,1,0)),f.x),f.y),mix(mix(nh(i+vec3(0,0,1)),nh(i+vec3(1,0,1)),f.x),mix(nh(i+vec3(0,1,1)),nh(i+vec3(1,1,1)),f.x),f.y),f.z); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-      vec3 p=vBP, c=uSkin; ${regions} float rim=neck+.092-.03*smoothstep(-.02,.06,p.z); if(uKind>3.5&&ax<.2&&p.y>rim) discard; float fr=step(0.,p.z), wv=.9+.2*nn(p*vec3(26.,9.,26.)), weave=.94+.12*step(.5,fract(p.y*260.));
-      c*=1.-.22*bd(p.y-(uH.y-.075),.008)*fr*step(ax,.026)*head; c=mix(c,c*vec3(1.12,.82,.8),bd(p.y-(uH.y-.078),.014)*fr*step(ax,.024)*head); gR=.55;
+      vec3 p=vBP, c=uSkin; ${regions} float rim=neck+.092-.03*smoothstep(-.02,.06,p.z); float fr=step(0.,p.z), wv=.9+.2*nn(p*vec3(26.,9.,26.)), weave=.94+.12*step(.5,fract(p.y*260.));
+      if(uKind<3.5) c*=1.-.22*bd(p.y-(uH.y-.075),.008)*fr*step(ax,.026)*head; c=mix(c,c*vec3(1.12,.82,.8),bd(p.y-(uH.y-.078),.014)*fr*step(ax,.024)*head); gR=.55;
       if(uKind<3.5){
         float drop=uKind>2.5?.42:uKind>1.5?.14:.07, shirt=max(max(torso,sleeve),leg*step(pelvis-drop,p.y)); vec3 pc=uPants*wv*weave; c=mix(c,pc,leg*(1.-step(pelvis-drop,p.y))); gR=mix(gR,.92,max(leg,shirt));
         vec3 t=uTop*wv*weave; float vn1=fr*(1.-arm);
@@ -134,14 +128,21 @@ function dress(look, baked) {
         float pec=fr0(p.z)*body*(bd(p.y-(neck-.285+.35*max(0.,ax-.03)),.0035)*step(ax,.15)*step(.02,ax)+bd(ax,.002)*step(pelvis+.1,p.y)*step(p.y,neck-.25)+bd(p.y-(pelvis+.2),.0025)*step(ax,.07)+bd(p.y-(pelvis+.29),.0025)*step(ax,.075)); t*=1.-.6*min(1.,pec);
         float belt=body*bd(p.y-(pelvis+.065-.03*step(0.,p.z)*(1.-min(1.,ax*9.))),.02), buckle=belt*fr0(p.z)*step(ax,.034);
         float pipe=body*bd(ax-seat-.047,.0042)*step(p.y,neck-.1)*step(pelvis+.09,p.y)+arm*(bd(ax-(wrist-.132),.005)+bd(ax-(wrist-.015),.004))+leg*bd(p.y-(ankle+.262-.04*step(0.,p.z)*smoothstep(.16,.09,ax)),.005)+leg*bd(p.z+.004,.0035)*step(.06,ax)*step(ankle+.27,p.y)*step(uMark,1.5);
-        pipe=max(pipe,bd(p.y-rim+.005,.0035)*step(ax,.2)); c=t; c=mix(c,uUnder*.6,belt); gR=mix(.5,.62,hexe); gR=mix(gR,.3,armour); c=mix(c,mix(uUnder*1.8+.02,vec3(.5,.31,.06),step(.5,uMark)*step(uMark,1.5)),armour*.75); gR=mix(gR,.42,belt);
+        c=t; c=mix(c,uUnder*.6,belt); gR=mix(.5,.62,hexe); gR=mix(gR,.3,armour); c=mix(c,mix(uUnder*1.8+.02,vec3(.5,.31,.06),step(.5,uMark)*step(uMark,1.5)),armour*.75); gR=mix(gR,.42,belt);
         vec2 e=vec2(p.x,p.y-(neck-.175)); float mk=0.; if(uMark<.5) mk=max(bd(length(e)-.036,.0045),max(bd(e.x,.0035),max(bd(e.x*.5+e.y*.866,.0035),bd(e.x*.5-e.y*.866,.0035)))*step(length(e),.058)); else if(uMark<1.5) mk=max(step(abs(e.y-(.03-abs(e.x)*.5)),.013*(1.-abs(e.x)*7.))*step(abs(e.x),.125),step(abs(e.y+.004-(.03-abs(e.x)*.9)),.008*(1.-abs(e.x)*13.))*step(abs(e.x),.07)); else { float z1=e.x+e.y*.35; mk=step(abs(z1-(e.y>0.?-.012:.012)),.016*(1.-abs(e.y)*11.))*step(abs(e.y),.085); }
         mk*=fr0(p.z)*body*(1.-leg); float shine=max(max(pipe,mk),buckle); gGlow=max(pipe*.8,mk*1.1); c=mix(c,uMark<.5?vec3(.42,.95,.85):uMark<1.5?vec3(.95,.6,.12):vec3(1.,.38,.05),shine); gR=mix(gR,.25,shine);
+        if(p.y>neck+.02&&arm<.5){ // the mask: a cloth shell with panels, and lenses instead of eyes
+          vec2 q=vec2(ax,p.y-uH.y); float F=smoothstep(.02,.05,p.z), up=smoothstep(-.012,-.008,q.y-.35*max(0.,q.x-.03)), jaw=(1.-up)*F, lens=0., edge=0.; vec3 lc=vec3(1.), m=c;
+          if(uMark<.5){ vec2 e1=q-vec2(.034,.002); float y1=e1.y-e1.x*.3, x1=e1.x+y1*.9; float b=max(abs(x1)/.026,abs(y1)/(.0088-.0035*step(.0,-x1))); lens=F*(1.-smoothstep(.95,1.,b))*(1.-bd(x1+.004,.0022)); edge=F*(1.-smoothstep(1.28,1.34,b))-lens; lc=vec3(.42,1.,.86); m=mix(uTop*mix(1.,.72+.36*hexe,fine*.8),uUnder*1.25,jaw); m*=1.-.5*bd(ax-.012-.3*max(0.,q.y-.05),.0018)*step(.035,q.y); m*=1.-.5*F*bd(abs(fract(q.y*46.)-.5),.12)*step(q.y,-.052)*step(ax,.026); }
+          else if(uMark<1.5){ vec2 e1=q-vec2(.033,.0); float y1=e1.y-e1.x*.28; lens=F*step(abs(e1.x),.026)*(1.-smoothstep(.0052,.0062,abs(y1)+.0048*smoothstep(.006,.026,abs(e1.x)))); edge=F*step(abs(e1.x),.03)*(1.-smoothstep(.0085,.0095,abs(y1)))-lens; lc=vec3(1.,.74,.25); m=mix(uTop*1.5,uUnder*1.3,jaw); float crest=F*max(bd(ax-(.004+.42*max(0.,q.y-.022)),.0032)*step(.018,q.y)*step(q.y,.085),bd(ax,.0028)*step(-.03,q.y)*step(q.y,.022)); m=mix(m,vec3(.62,.39,.08),crest); gGlow=crest*.25; }
+          else { float y1=q.y+.012*smoothstep(.0,.07,ax)-.004, w1=.021-.009*smoothstep(.02,.075,ax); lens=F*step(ax,.074)*(1.-smoothstep(w1-.001,w1,abs(y1))); edge=F*step(ax,.0785)*(1.-smoothstep(w1+.0035,w1+.0045,abs(y1)))-lens; lc=vec3(.03,.035,.045); m=mix(uTop,uTop*.8,jaw); m=mix(m,uUnder,max(bd(ax-.0,.006)*step(.028,q.y),jaw*step(ax,.022)*step(q.y,-.05)*step(.5,fract(q.y*70.)))); m*=1.-.4*bd(ax-.045-.2*max(0.,q.y),.0016)*step(.028,q.y); }
+          c=m; gGlow*=step(.5,uMark)*step(uMark,1.5); gR=mix(.5,.6,hexe); c=mix(c,uMark>1.5?vec3(1.,.38,.05):uMark>.5?vec3(.02):vec3(.015,.05,.045),clamp(edge,0.,1.)); c=mix(c,lc,lens); gR=mix(gR,uMark>1.5?.06:.16,lens); gGlow=mix(max(gGlow,uMark>1.5?edge*.9:0.),uMark>1.5?0.:1.1,lens);
+        }
       }
       diffuseColor.rgb=c;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*gGlow*.4; if(uKind>3.5){ float rim=pow(1.-max(dot(normalize(vViewPosition),normal),0.),3.); totalEmissiveRadiance+=uTop*rim*.12; }');
   };
-  m.customProgramCacheKey = () => 'person' + (baked ? 'b' : ''); return m;
+  m.customProgramCacheKey = () => 'person2' + (baked ? 'b' : ''); return m;
 }
 let eyeM, browM;
 function smallParts(root, look) {
@@ -162,25 +163,8 @@ export const charLook = (ch, pw = -1) => ({ who: (CHARS[ch] || CHARS[0]).who, pw
 // THREADLINE: deep teal and carbon; SKYWARD: black and gold, with a cape; VOLT: pearl and burnt orange
 const SUIT = [{ top: 0x0b6f66, under: 0x101318 }, { top: 0x0e1015, under: 0x262a33 }, { top: 0xd5dae0, under: 0x16181d }], NONE = new THREE.MeshBasicMaterial({ visible: false });
 const suitLook = (pw) => ({ kind: 4, mark: pw, skin: 0x875638, hair: 0x0b0806, pants: 0x101318, shoe: 0x101318, ...SUIT[pw] });
-// The suit is the athletic body, hung on this person's own bones and cut off at
-// the collar; their own head stays, so it is plainly still them.
-const BACK = 0.04, DOWN = 0.008;
-// their own head sits a little further back and lower, in the middle of the collar
-function settle(mesh) {
-  const k = mesh.skeleton, n = {}, v = (x) => new THREE.Vector3().setFromMatrixPosition(k.boneInverses[n[x]].clone().invert()); k.bones.forEach((b, i) => (n[b.name] = i)); if (n.Head === undefined || n.upperarm_l === undefined) return;
-  const H = v('Head'), P = v('pelvis'), up = H.clone().sub(P), s = up.length() / (T.dims.head - T.dims.pelvis), left = v('upperarm_l').sub(v('upperarm_r')), f = left.cross(up).normalize(); up.normalize(); const d = f.multiplyScalar(-BACK * s).addScaledVector(up, -DOWN * s), M = new THREE.Matrix4().makeTranslation(d.x, d.y, d.z);
-  mesh.bind(new THREE.Skeleton(k.bones, k.boneInverses.map((m, i) => (/^(upperarm|lowerarm|hand|thumb|index|middle|ring|pinky)/.test(k.bones[i].name) ? m : m.clone().multiply(M)))), mesh.bindMatrix);
-}
-// under a suit the skin below the jaw is left out: that collar is higher than the one on the jacket
-function collar(t, g) {
-  if (t.high) return t.high; const I = g.index.array, P = g.attributes.position, q = (t.high = new THREE.BufferGeometry()), out = [];
-  for (const k in g.attributes) q.setAttribute(k, g.attributes[k]);
-  for (const { start, count, materialIndex } of g.groups) { const n = out.length; for (let i = start; i < start + count; i += 3) if (Math.min(P.getY(I[i]), P.getY(I[i + 1]), P.getY(I[i + 2])) > 1.55 || !materialIndex) out.push(I[i], I[i + 1], I[i + 2]); q.addGroup(n, out.length - n, materialIndex); }
-  q.setIndex(out); q.boundingSphere = g.boundingSphere; return q;
-}
-function wear(root, pw, baked) {
-  const b = {}; root.traverse((o) => { if (o.isBone) b[o.name] = o; }); const find = (n) => { while (n && !b[n]) n = T.up[n]; return b[n] || b.pelvis; }, m = new THREE.SkinnedMesh(T.suit, dress(suitLook(pw), baked)); m.name = 'suit'; root.add(m); m.bind(new THREE.Skeleton(T.bones.map(find), T.inv), T.bind); return m;
-}
+// The suit is one closed skin from the boots to the top of the mask. Whoever wears it is hidden inside.
+const body = (look) => (look.pw >= 0 && W.power) || W[look.who] || T;
 // a cape hung from the shoulders: a small cloth that trails behind whatever the body does
 const CW = 7, CL = 9;
 class Cape {
@@ -205,10 +189,10 @@ const _ca = new THREE.Vector3(), _cb = new THREE.Vector3(), _cc = new THREE.Vect
 
 export class Person {
   constructor(look) {
-    this.group = new THREE.Group(); this.lean = new THREE.Group(); this.group.add(this.lean); this.T = look.who && W[look.who] ? W[look.who] : T; this.root = clone(this.T.root); this.lean.add(this.root); this.b = {}; this.pose = newPose(); this.from = newPose(); this.tmp = newPose(); this.name = 'idle'; this.t = Math.random() * 3; this.fade = 1; this.grip = 0.3; this.gripNow = -1;
+    this.group = new THREE.Group(); this.lean = new THREE.Group(); this.group.add(this.lean); this.T = body(look); this.root = clone(this.T.root); this.lean.add(this.root); this.b = {}; this.pose = newPose(); this.from = newPose(); this.tmp = newPose(); this.name = 'idle'; this.t = Math.random() * 3; this.fade = 1; this.grip = 0.3; this.gripNow = -1;
     this.root.traverse((o) => { if (o.isBone) this.b[o.name] = o; if (o.isSkinnedMesh) { o.frustumCulled = false; if (o.name === this.T.body) { this.mesh = o; o.castShadow = true; o.receiveShadow = true; } } }); this.core = BONES.map((n) => this.b[n]); this.look(look); this.update(0);
   }
-  look(l) { this.l = l; if (this.T !== T) { if (l.pw >= 0) { this.mesh.material = this.T.mats.map((m) => (m.name === 'body' || m.name === 'helmet' ? NONE : m)); settle(this.mesh); if (this.T.id === 'zepam') this.mesh.geometry = collar(this.T, this.mesh.geometry); this.suit = wear(this.root, l.pw); this.suit.frustumCulled = false; this.suit.castShadow = this.suit.receiveShadow = true; if (l.pw === 1) this.cape = new Cape(); } return; } this.mesh.material = dress(l.who ? { kind: 1, skin: 0x875638, hair: 0x0b0806, top: 0x4f7ea3, under: 0xffffff, pants: 0x2b3546, shoe: 0x2a1d14 } : l); smallParts(this.root, l); }
+  look(l) { this.l = l; if (this.T === W.power) { this.mesh.material = this.suit = dress(suitLook(l.pw), false, W.power); if (l.pw === 1) this.cape = new Cape(); return; } if (this.T !== T) return; this.mesh.material = dress(l.who ? { kind: 1, skin: 0x875638, hair: 0x0b0806, top: 0x4f7ea3, under: 0xffffff, pants: 0x2b3546, shoe: 0x2a1d14 } : l); smallParts(this.root, l); }
   play(name, rate = 1, blend = 0.18, restart) { this.rate = rate; if (name === this.name && !restart && !this.held) return; this.held = false; this.from.set(this.pose); this.fade = 0; this.blend = blend; const a = clip(this.name), b = clip(name); this.t = a?.speed && b.speed ? (this.t / a.dur) % 1 * b.dur : 0; this.name = name; }
   // a pose given as joint angles, eased into at `rate`
   hold(dt, g, rate) { posed(this.T, g, this.tmp); mixPose(this.pose, this.tmp, 1 - Math.exp(-rate * dt)); this.name = 'idle'; this.from.set(this.pose); this.fade = 0; this.blend = 0.22; this.held = true; this.apply(this.pose); }
@@ -225,7 +209,7 @@ export class Person {
     if (Math.abs(this.grip - this.gripNow) > 0.02) { this.gripNow = this.grip; for (const [n, ax, a, q0] of T.curl) this.b[n].quaternion.copy(q0).multiply(_q.setFromAxisAngle(ax, a * (Array.isArray(this.grip) ? 0 : this.grip))); }
   }
   bone(n, out) { return this.b[n].getWorldPosition(out); }
-  dispose() { this.group.removeFromParent(); if (this.T === T) this.mesh.material.dispose(); else if (this.suit) this.suit.material.dispose(); if (this.cape) { this.cape.m.removeFromParent(); this.cape.m.geometry.dispose(); this.cape.m.material.dispose(); } this.root.traverse((o) => o.skeleton?.dispose?.()); }
+  dispose() { this.group.removeFromParent(); if (this.T === T) this.mesh.material.dispose(); else if (this.suit) this.suit.dispose(); if (this.cape) { this.cape.m.removeFromParent(); this.cape.m.geometry.dispose(); this.cape.m.material.dispose(); } this.root.traverse((o) => o.skeleton?.dispose?.()); }
 }
 
 // People frozen in one pose as plain meshes: drivers behind the wheel, riders on a bike.
@@ -237,13 +221,13 @@ export function reach(P, up, low, end, to, pole) {
   turn(U, _r.setFromUnitVectors(_b.sub(_a).normalize(), knee.clone().sub(_a).normalize())); L.getWorldPosition(_b); E.getWorldPosition(_c); turn(L, _r.setFromUnitVectors(_c.sub(_b).normalize(), to.clone().sub(_b).normalize()));
 }
 function bake(key, look, pose) {
-  if (!T) return null; const t = (look.who && W[look.who]) || T; key += (t.id || '') + (look.pw ?? '');
+  if (!T) return null; const t = body(look), sp = t === W.power; key += (t.id || '') + (look.pw ?? '');
   if (!baked[key]) {
     const P = new Person(look), G = (baked[key] = { parts: [] }), v = new THREE.Vector3(); pose(P); P.group.updateMatrixWorld(true); const hip = P.bone('pelvis', new THREE.Vector3()); G.head = P.bone('Head', new THREE.Vector3()).sub(hip); t.root.updateMatrixWorld(true); G.headQ = P.b.Head.getWorldQuaternion(new THREE.Quaternion()).multiply(t.root.getObjectByName('Head').getWorldQuaternion(new THREE.Quaternion()).invert());
-    P.root.traverse((o) => { if (!o.isSkinnedMesh || (t !== T && o.name !== t.body && o.name !== 'suit')) return; const own = t === T || o.name === 'suit'; const g0 = o.geometry, n = g0.attributes.position.count, p = new Float32Array(n * 3); o.skeleton.update(); for (let i = 0; i < n; i++) { v.fromBufferAttribute(g0.attributes.position, i); o.applyBoneTransform(i, v); v.applyMatrix4(o.matrixWorld).sub(hip); p.set([v.x, v.y, v.z], i * 3); }
+    P.root.traverse((o) => { if (!o.isSkinnedMesh || (t !== T && o.name !== t.body)) return; const own = t === T || sp; const g0 = o.geometry, n = g0.attributes.position.count, p = new Float32Array(n * 3); o.skeleton.update(); for (let i = 0; i < n; i++) { v.fromBufferAttribute(g0.attributes.position, i); o.applyBoneTransform(i, v); v.applyMatrix4(o.matrixWorld).sub(hip); p.set([v.x, v.y, v.z], i * 3); }
       const g = new THREE.BufferGeometry(); g.setIndex(g0.index); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('uv', g0.attributes.uv); if (own) { g.setAttribute('bp', g0.attributes.position); g.setAttribute('bn', g0.attributes.normal); } for (const q of g0.groups) g.addGroup(q.start, q.count, q.materialIndex); if (own) g.computeVertexNormals(); else { const N = new Float32Array(n * 3), u = new THREE.Vector3(), A = g0.attributes; for (let i = 0; i < n; i++) { u.fromBufferAttribute(A.normal, i).multiplyScalar(0.01); v.fromBufferAttribute(A.position, i).add(u); o.applyBoneTransform(i, v); v.applyMatrix4(o.matrixWorld).sub(hip); N.set([(v.x - p[i * 3]) * 100, (v.y - p[i * 3 + 1]) * 100, (v.z - p[i * 3 + 2]) * 100], i * 3); } g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); } g.computeBoundingSphere(); G[o.name] = g; }); P.dispose();
   }
-  const G = baked[key], m = new THREE.Mesh(G[t.body], t === T ? dress(look, true) : G.suit ? t.mats.map((q) => (q.name === 'body' || q.name === 'helmet' ? NONE : q)) : t.mats); if (G.suit) { const s = new THREE.Mesh(G.suit, dress(suitLook(look.pw), true)); s.castShadow = true; s.userData.keep = true; m.add(s); } m.userData.keep = t === T; m.userData.shared = t !== T; m.castShadow = true; m.userData.head = G.head; m.userData.headQ = G.headQ; if (t === T) for (const [k, M] of [[T.eyes, eyeM], [T.brows, browM]]) if (G[k]) { const e = new THREE.Mesh(G[k], M); e.userData.shared = true; m.add(e); } return m;
+  const G = baked[key], m = new THREE.Mesh(G[t.body], t === T ? dress(look, true) : sp ? dress(suitLook(look.pw), true, t) : t.mats); m.userData.keep = t === T || sp; m.userData.shared = t !== T && !sp; m.castShadow = true; m.userData.head = G.head; m.userData.headQ = G.headQ; if (t === T) for (const [k, M] of [[T.eyes, eyeM], [T.brows, browM]]) if (G[k]) { const e = new THREE.Mesh(G[k], M); e.userData.shared = true; m.add(e); } return m;
 }
 // feet: how far below and ahead of the hips the soles may reach, so that nothing pokes through the floor
 export const driver = (look, grips, feet) => bake('drive' + (grips ? grips[0].map((x) => x.toFixed(2)) : '') + (feet || ''), look, (P) => { P.name = 'drive'; P.t = 0.4; P.grip = 0.85; P.update(0, { spine_01: [-0.1, 0, 0], thigh_l: [-0.12, 0.08, 0], thigh_r: [-0.12, -0.08, 0], calf_l: [-0.5, 0, 0], calf_r: [-0.42, 0, 0], foot_l: [0.2, 0, 0], foot_r: [0.2, 0, 0] });

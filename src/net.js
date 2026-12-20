@@ -28,24 +28,31 @@ export class Net {
     ws.onmessage = (e) => { if (typeof e.data === 'string' && e.data.length < 80) { const m = JSON.parse(e.data); if (m.t === 'gone') { if (this.swap && n < 3) return hop(300); this.key = null; return join(); } if (m.t === 'moved') return hop(400); } this.recv(e.data); };
     ws.onclose = () => { if (fail && !this.id && !open) return fail(); this.id ? this.lost() : hop(1500); };
   }
-  lost() { this.id = 0; clearTimeout(this.st); this.on.status('Connection lost, reconnecting'); this.rt = setTimeout(() => this.reach(0), 300); }
+  // The line broke, or went silent. The game runs on by itself meanwhile, so the player
+  // hears of it only when it takes long, and once.
+  lost() {
+    this.id = 0; for (const k of ['st', 'pt']) clearTimeout(this[k]); shut(this.ws); if (!this.say) this.say = setTimeout(() => { this.told = 1; this.on.status('The server does not answer. You can keep playing, it will come back by itself.'); }, 12000); this.rt = setTimeout(() => this.reach(0), 100);
+  }
+  well() { clearTimeout(this.say); this.say = null; if (this.told) { this.told = 0; this.on.status('Connected again'); } }
   // Moves to a fresh connection while the old one still works: nobody notices.
   renew(n = 0) {
     if (!this.id || this.local) return; const ws = dial(), again = () => { shut(ws); if (n < 14) this.st = setTimeout(() => this.renew(n + 1), 900); }; ws.onopen = () => ws.send(JSON.stringify({ t: 'resume', key: this.key })); ws.onclose = again;
-    ws.onmessage = (e) => { if (typeof e.data !== 'string' || JSON.parse(e.data).t !== 'back') return again(); shut(this.ws); this.use(ws); ws.onmessage = (q) => this.recv(q.data); ws.onclose = () => this.lost(); this.plan(); };
+    ws.onmessage = (e) => { if (typeof e.data !== 'string' || JSON.parse(e.data).t !== 'back') return again(); shut(this.ws); this.use(ws); this.mute = 0; ws.onmessage = (q) => this.recv(q.data); ws.onclose = () => this.lost(); this.plan(); };
   }
   plan() { clearTimeout(this.st); if (this.swap) this.st = setTimeout(() => this.renew(), this.swap); }
-  leave() { this.id = 0; for (const k of ['pt', 'rt', 'st']) clearTimeout(this[k]); if (this.ws) { if (this.ws.readyState === 1) this.send({ t: 'bye' }); shut(this.ws); } }
+  leave() { this.id = 0; for (const k of ['pt', 'rt', 'st', 'say']) clearTimeout(this[k]); if (this.ws) { if (this.ws.readyState === 1) this.send({ t: 'bye' }); shut(this.ws); } }
   send(o) { if (o.t === 'veh') Object.assign(this.me, { veh: o.veh ?? this.me.veh, paint: o.paint ?? this.me.paint }); this.tx?.(JSON.stringify(o), false); }
   now() { return Date.now() + this.offset; } // server clock
   recv(d) {
+    this.mute = 0;
     if (typeof d !== 'string') return this.states(d);
     const m = JSON.parse(d);
-    if (m.t === 'hi') { this.clear?.(); this.id = m.id; this.key = m.key; this.swap = m.swap; this.plan(); this.pub = m.pub; this.title = m.title; Object.assign(this.me, { room: m.room, pub: m.pub, quick: 0, must: 0, make: 0 }); this.offset = m.now - Date.now(); this.room = m.room; this.on.hi(m); this.fin(); this.ping(); }
+    if (m.t === 'hi') { this.clear?.(); this.id = m.id; this.well(); this.key = m.key; this.swap = m.swap; this.plan(); this.pub = m.pub; this.title = m.title; Object.assign(this.me, { room: m.room, pub: m.pub, quick: 0, must: 0, make: 0 }); this.offset = m.now - Date.now(); this.room = m.room; this.on.hi(m); this.fin(); this.ping(); }
     else if (m.t === 'pong') { const r = performance.now() - m.c; if (!this.rtt || r < this.rtt * 1.5) this.offset += (m.s + r / 2 - Date.now() - this.offset) * 0.4; this.rtt = this.rtt ? this.rtt * 0.7 + r * 0.3 : r; }
     else if (m.t === 'full' || m.t === 'none' || m.t === 'down' || m.t === 'far') { this.clear?.(); shut(this.ws); this.on.full(m); } else this.on.msg(m);
   }
-  ping() { clearTimeout(this.pt); this.send({ t: 'ping', c: performance.now() }); this.pt = setTimeout(() => this.id && this.ping(), 2000); }
+  // a server that says nothing three times in a row is gone, whatever the socket believes
+  ping() { clearTimeout(this.pt); if (!this.local && (this.mute = (this.mute || 0) + 1) > 3) { this.mute = 0; return this.lost(); } this.send({ t: 'ping', c: performance.now() }); this.pt = setTimeout(() => this.id && this.ping(), 1500); }
   // v: own Vehicle
   push(v, flags) {
     const t = performance.now(); if (!this.id || t < this.next) return; this.next = t + (this.local ? 200 : 50) - Math.min(20, Math.max(0, t - this.next)); const d = this.dv, p = v.pos, r = v.rot;

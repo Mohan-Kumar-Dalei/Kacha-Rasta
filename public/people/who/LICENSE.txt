@@ -1,7 +1,7 @@
-The files zepam*.* are under Creative Commons Attribution-ShareAlike 3.0 (https://creativecommons.org/licenses/by-sa/3.0/).
-Head and eyes: "BlenRig4 Zepam" by jpbouza, http://www.blendswap.com/blends/view/12627
-Changed for this game: only the head, neck and eyes are used, simplified, textures rebuilt and resized, set on the clothed
-body "Male_Adult_12" of Microsoft Rocketbox (MIT, below), whose hands were recoloured to match.
+The files zepam*.* and power.bin are under Creative Commons Attribution-ShareAlike 3.0 (https://creativecommons.org/licenses/by-sa/3.0/).
+Body, head and eyes: "BlenRig4 Zepam" by jpbouza, http://www.blendswap.com/blends/view/12627
+Changed for this game: new skeleton and weights, textures rebuilt and resized, always clothed. The T-shirt, the power suit, the mask and the
+boots were made for this game from the shape of the body. The jeans and shoes are from "Male_Adult_12" of Microsoft Rocketbox (MIT, below).
 
 Everything else in this folder:
 

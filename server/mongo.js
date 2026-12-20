@@ -28,6 +28,6 @@ export class CloudAccounts extends Accounts {
 }
 let one = null;
 export function store() {
-  if (process.env.MONGODB_URI) return (one ||= new CloudAccounts(() => new MongoClient(process.env.MONGODB_URI, { maxPoolSize: 4, serverSelectionTimeoutMS: 6000 }).connect().then((c) => c.db(process.env.MONGODB_DB || 'kaccha_rasta'))));
+  if (process.env.MONGODB_URI && !process.env.KR_LOCAL) return (one ||= new CloudAccounts(() => new MongoClient(process.env.MONGODB_URI, { maxPoolSize: 4, serverSelectionTimeoutMS: 6000 }).connect().then((c) => c.db(process.env.MONGODB_DB || 'kaccha_rasta'))));
   return (one ||= new Accounts(process.env.VERCEL ? null : undefined));
 }
