@@ -36,7 +36,7 @@ class Room {
   end() { this.all({ t: 'end', i: this.race.i, o: this.order() }); this.race = null; }
   msg(q, m) {
     const R = this.race, now = Date.now();
-    if (m.t === 'veh') { if (m.who !== undefined) q.who = int(m.who, 0, 7); q.veh = VEH.includes(m.veh) && NEED[m.veh] <= q.jobs ? m.veh : q.veh; q.paint = int(m.paint, 0, 7); if (!m.keep) q.park = null; this.all({ t: 'veh', ...this.info(q) }, q); this.w.keep(q); }
+    if (m.t === 'veh') { if (m.who !== undefined) q.who = int(m.who, 0, 7); q.veh = VEH.includes(m.veh) && (q.all || NEED[m.veh] <= q.jobs) ? m.veh : q.veh; q.paint = int(m.paint, 0, 7); if (!m.keep) q.park = null; this.all({ t: 'veh', ...this.info(q) }, q); this.w.keep(q); }
     else if (m.t === 'chat') { const s = clean(m.s, 120); if (s && now - q.chatAt > 600) { q.chatAt = now; this.all({ t: 'chat', id: q.id, s }); } }
     else if (m.t === 'horn') { if (now - q.hornAt > 300) { q.hornAt = now; this.all({ t: 'horn', id: q.id }, q); } }
     else if (m.t === 'ping') q.sock.send(JSON.stringify({ t: 'pong', c: Number(m.c) || 0, s: now }));
@@ -57,7 +57,7 @@ export class Hub {
       const L = [...this.on.keys()]; if (L.length) for (const k of await A.waiting(L)) await this.gift(this.on.get(k));
     } catch (e) { console.error('beat', e.message); } this.busy = false;
   }
-  async gift(q) { if (!q?.room || !q.acct) return; const n = await this.acc.take(q.acct); if (!n) return; if (!q.room) return this.acc.give(q.acct, n); q.room.w.add(q, n); q.room.w.me(q); q.room.w.say(q, `The developer sent you ₹${n.toLocaleString('en-IN')}`); }
+  async gift(q) { if (!q?.room || !q.acct) return; const { n, open } = await this.acc.take(q.acct); if (!n && !open) return; if (!q.room) { if (n) await this.acc.give(q.acct, n); if (open) await this.acc.unlock(q.acct); return; } const W = q.room.w; if (n) W.add(q, n); if (open) W.unlock(q); W.me(q); W.say(q, [n && `The developer sent you ₹${n.toLocaleString('en-IN')}`, open && 'The developer unlocked every vehicle, weapon and power for you'].filter(Boolean).join('. ')); }
   connect(sock) {
     let q = { sock, room: null, name: 'Driver', veh: 'suv', paint: 0, chatAt: 0, hornAt: 0, budget: 120, last: Date.now() }; const gone = (o) => { clearTimeout(o.gone); this.keys.delete(o.key); o.room?.leave(o); o.room = null; if (o.acct && this.on.get(o.acct) === o) this.on.delete(o.acct); };
     return {

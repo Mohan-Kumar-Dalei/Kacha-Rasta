@@ -29,7 +29,7 @@ Any Node host that stays on will do. Build with `npm install --include=dev && np
 
 ## Developer page
 
-`/admin.html` gives a player game money: the developer password, the player's account name, the amount. Guests have no account, so nothing can be sent to them.
+`/admin.html` gives a player game money: the developer password, the player's account name, the amount. **Unlock everything** opens every vehicle, weapon and power for that player for good. Guests have no account, so nothing can be sent to them.
 
 ## Credits
 

@@ -1,3 +1,4 @@
+import { gunShape } from './guns.js';
 import { SPECS, ORDER, PAINTS, NEED, jobsOf } from './specs.js';
 import { TIMES } from './sky.js';
 import { HALF, N, SIZE, TRAILS } from './worldgen.js';
@@ -37,7 +38,7 @@ export class UI {
       box.querySelectorAll(':scope > div').forEach((x) => x.remove()); const d = el('div'); box.append(d);
       if (st.acct) { d.append(el('p', `Signed in as ${st.acct.name}. Your progress is kept on the game server.`), Object.assign(el('button', 'Sign out', { type: 'button' }), { onclick: () => { on.out(); this.locks(); draw(); } })); $('name').value = st.name = st.acct.name; $('name').disabled = true; return; }
       $('name').disabled = false; const n = el('input', undefined, { placeholder: 'Account name', maxLength: 14, ariaLabel: 'Account name', autocomplete: 'username' }), p = el('input', undefined, { type: 'password', placeholder: 'Password', maxLength: 64, ariaLabel: 'Password', autocomplete: 'current-password' }), row = el('div', undefined, { className: 'code' }), say = el('small', msg || 'Sign in to keep your money, home and powers. Or just play as a guest.');
-      const run = async (a) => { say.textContent = 'One moment'; const r = await on.acct(a, n.value, p.value); p.value = ''; if (!r?.ok) { say.textContent = r?.err || 'Open the menu again and retry'; return; } st.acct = { name: r.name, token: r.token }; st.life = undefined; if (r.me) { st.who = r.me.who ?? st.who; if (SPECS[r.me.veh]) st.veh = r.me.veh; st.jobs = r.me.j || 0; st.paint = r.me.paint ?? st.paint; } else st.jobs = 0; this.locks(); on.veh(); draw(); };
+      const run = async (a) => { say.textContent = 'One moment'; const r = await on.acct(a, n.value, p.value); p.value = ''; if (!r?.ok) { say.textContent = r?.err || 'Open the menu again and retry'; return; } st.acct = { name: r.name, token: r.token }; st.life = undefined; if (r.me) { st.who = r.me.who ?? st.who; if (SPECS[r.me.veh]) st.veh = r.me.veh; st.jobs = r.me.j || 0; st.all = !!r.me.all; st.paint = r.me.paint ?? st.paint; } else { st.jobs = 0; st.all = false; } this.locks(); on.veh(); draw(); };
       p.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); run('in'); } }; row.append(Object.assign(el('button', 'Sign in', { type: 'button' }), { onclick: () => run('in') }), Object.assign(el('button', 'Create account', { type: 'button' }), { onclick: () => run('new') })); d.append(n, p, row, say);
     }; draw();
   }
@@ -60,7 +61,7 @@ export class UI {
 
   note(s, t = 3) { $('note').textContent = s; $('note').classList.add('on'); clearTimeout(this.nt); this.nt = setTimeout(() => $('note').classList.remove('on'), t * 1000); }
   life(L, dist) { const set = (k, s) => { if (this[k] !== s) { this[k] = s; return true; } }, g = L.goal(); if (set('cs', rupees(L.me.m))) $('cash').textContent = rupees(L.me.m); const w = CITIES[L.me.w].name + (L.w.cm === L.h.id() && L.w.cm ? ', Chief Minister' : ''); if (set('lv', w)) $('lives').textContent = w; const t = !g ? '' : `${g.job ? `${KINDS[g.job.k].name}: ${g.job.stage ? 'deliver to' : 'pick up at'} ` : ''}${g.name}, ${dist > 950 ? (dist / 1000).toFixed(1) + ' km' : Math.round(dist) + ' m'}`; if (set('tk', t)) $('task').textContent = t; }
-  health(h, foot) { const k = Math.round(h), key = k + (foot ? 'f' : ''); if (this.hk === key) return; this.hk = key; $('hp').hidden = !foot && k >= 100; $('hp').firstChild.style.width = k + '%'; $('hp').className = k < 35 ? 'low' : ''; $('hp').lastChild.textContent = `${foot ? 'Health' : 'Vehicle'} ${k}`; }
+  health(h, v, foot) { const a = Math.round(h), b = Math.round(v), key = [a, b, foot].join(); if (this.hk === key) return; this.hk = key; $('vp').hidden = foot; $('ammo').hidden = !foot; for (const [id, k, s] of [['hp', a, 'Health'], ['vp', b, 'Vehicle']]) { const e = $(id); e.firstChild.style.width = k + '%'; e.className = 'bar' + (k < 35 ? ' low' : ''); e.lastChild.textContent = `${s} ${k}`; } }
   bars(L) { const P = (this.hb ||= []); for (let i = 0; i < Math.max(P.length, L.length); i++) { let b = P[i]; if (!b) { b = el('div', undefined, { className: 'fb' }); b.append(el('span'), el('i')); b.lastChild.append(el('u')); $('tags').append(b); P.push(b); } const o = L[i]; b.hidden = !o; if (!o) continue; b.style.transform = `translate(${o[0]}px,${o[1]}px) translate(-50%,-100%)`; b.lastChild.firstChild.style.width = o[2] * 100 + '%'; if (b.firstChild.textContent !== o[3]) b.firstChild.textContent = o[3]; } }
   tagHp(t, h) { if (t.hp === h) return; t.hp = h; t.lastChild.style.display = h >= 100 ? 'none' : ''; t.lastChild.firstChild.style.width = h + '%'; }
   wheel(w) { // a ring of choices
@@ -72,7 +73,10 @@ export class UI {
     const o = w.items[w.sel]; g.beginPath(); g.arc(R, R, 100, 0, TAU); g.fillStyle = 'rgba(20,21,15,.74)'; g.fill(); if (!o) return; g.fillStyle = '#f2b705'; g.font = `700 20px ${F}`; g.fillText(o.n, R, R - 22, 180); g.fillStyle = '#f3f0e6'; g.font = `400 15px ${F}`; const L = ['']; for (const s of o.s.split(' ')) { const k = L.length - 1; if (g.measureText(L[k] + ' ' + s).width > 160) L.push(s); else L[k] = (L[k] + ' ' + s).trim(); } L.forEach((s, q) => g.fillText(s, R, R + 6 + q * 18));
   }
   hint(k, s) { const q = k + s; if (q === this.hq) return; this.hq = q; const h = $('hint'); h.textContent = ''; if (k) h.append(el('kbd', k), ' ' + s); }
-  ammo(a, n, load) { const q = a ? a.n + n + load : ''; if (q === this.aq) return; this.aq = q; const h = $('ammo'); h.hidden = !a; h.textContent = ''; if (a) { const b = el('b', load ? '…' : String(n)); if (!load) b.append(el('small', ` / ${a.mag}`)); h.append(b, load ? 'Loading' : a.n); } }
+  ammo(id, a, n, load) { // the weapon in hand: its shape, its name and the rounds left
+    const c = $('ammo').firstChild; if (this.gi !== id) { c.hidden = true; if (!id || gunShape(id, c)) { this.gi = id; c.hidden = !id; } }
+    const q = a ? a.n + n + load : ''; if (q === this.aq) return; this.aq = q; $('gunname').textContent = a ? a.n : 'No weapon in hand'; $('rounds').textContent = !a ? '' : load ? 'Loading' : `${n} / ${a.mag}`;
+  }
   big(s, text) { const b = $('big'); if (b.textContent !== s) b.textContent = s; b.className = text ? 'text' : ''; }
   chat(name, s) { const p = el('p'); if (name) p.append(el('b', name + ' '), s); else p.textContent = s; $('chat').append(p); while ($('chat').children.length > 7) $('chat').firstChild.remove(); setTimeout(() => { p.style.opacity = 0; setTimeout(() => p.remove(), 600); }, 14000); }
   who(list) { const key = JSON.stringify(list); if (key === this.wk) return; this.wk = key; $('who').textContent = ''; for (const [n, x, me] of list) { const l = el('li', n, { className: me ? 'me' : '' }); l.append(el('span', x)); $('who').append(l); } }

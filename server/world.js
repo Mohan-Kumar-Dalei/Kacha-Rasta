@@ -21,15 +21,16 @@ export class World {
   // ---- players ----
   join(q, save) {
     const s = save && typeof save === 'object' ? save : {}; q.money = int(s.m ?? START, 0, MOST); q.ward = int(s.w, 0, 2); q.ups = {}; for (const v of VEHS) q.ups[v] = cleanUps(s.u?.[v] || NONE);
-    q.arms = Object.keys(ARMS).filter((k) => !ARMS[k].price || (Array.isArray(s.g) && s.g.includes(k))); q.pows = Array.isArray(s.p) ? [0, 1, 2].filter((i) => s.p.includes(i)) : []; q.pw = q.pows.includes(s.ap) ? s.ap : -1; q.pass = !!s.s || q.ward === 2; q.jobs = int(s.j, 0, 1e6); if (NEED[q.veh] > q.jobs) q.veh = 'suv'; q.rite = null; q.guardAt = 0; if (q.acct) { if (s.who !== undefined) q.who = int(s.who, 0, 7); } q.keepNow = () => this.data(q); q.hp = 100; q.vhp = 100; q.hurt = 0; q.safe = Date.now() + 6000; q.job = null; q.hitAt = 0; q.park = null; this.dirty = true;
+    q.arms = Object.keys(ARMS).filter((k) => !ARMS[k].price || (Array.isArray(s.g) && s.g.includes(k))); q.pows = Array.isArray(s.p) ? [0, 1, 2].filter((i) => s.p.includes(i)) : []; q.pw = q.pows.includes(s.ap) ? s.ap : -1; q.pass = !!s.s || q.ward === 2; q.jobs = int(s.j, 0, 1e6); q.all = false; if (q.acct && s.all) this.unlock(q); if (!q.all && NEED[q.veh] > q.jobs) q.veh = 'suv'; q.rite = null; q.guardAt = 0; if (q.acct) { if (s.who !== undefined) q.who = int(s.who, 0, 7); } q.keepNow = () => this.data(q); q.hp = 100; q.vhp = 100; q.hurt = 0; q.safe = Date.now() + 6000; q.job = null; q.hitAt = 0; q.park = null; this.dirty = true;
   }
-  data(q) { return { m: q.money, w: q.ward, u: q.ups, g: q.arms, p: q.pows, ap: q.pw, s: q.pass, j: q.jobs, who: q.who, veh: q.veh, paint: q.paint }; }
+  unlock(q) { q.all = true; q.arms = Object.keys(ARMS); q.pows = POWERS.map((_, i) => i); q.pass = true; this.dirty = true; } // the developer's gift: everything but the garage's fittings
+  data(q) { return { all: q.all, m: q.money, w: q.ward, u: q.ups, g: q.arms, p: q.pows, ap: q.pw, s: q.pass, j: q.jobs, who: q.who, veh: q.veh, paint: q.paint }; }
   keep(q) { if (q.acct && this.room.p.get(q.id) === q) this.room.hub.acc?.save(q.acct, this.data(q)); }
   leave(q) {
     if (q.acct) this.room.hub.acc?.save(q.acct, this.data(q)); this.offers = this.offers.filter((o) => o.by !== q.id); if (q.job) this.back(q.job.o); this.each((o) => { if (o.job?.o.by === q.id) { o.job = null; this.say(o, 'The person who hired you has left'); this.me(o); } });
     if (this.cm === q.id) { this.cm = 0; this.news(`${q.name} is no longer Chief Minister`); } if (this.elect) { this.elect.c = this.elect.c.filter((i) => i !== q.id); delete this.elect.v[q.id]; } this.dirty = true;
   }
-  me(q) { const j = q.job; q.sock.send(JSON.stringify({ t: 'me', m: q.money, w: q.ward, u: q.ups, g: q.arms, hp: Math.round(q.hp), vhp: Math.round(q.vhp), pw: q.pw, p: q.pows, s: q.pass, j: q.jobs, acct: !!q.acct, rite: q.rite && { i: q.rite.i, at: q.rite.at }, job: j ? { ...j.o, stage: j.stage, by: j.o.by, until: j.until } : null })); this.keep(q); }
+  me(q) { const j = q.job; q.sock.send(JSON.stringify({ t: 'me', m: q.money, w: q.ward, u: q.ups, g: q.arms, hp: Math.round(q.hp), vhp: Math.round(q.vhp), pw: q.pw, p: q.pows, s: q.pass, j: q.jobs, all: q.all, acct: !!q.acct, rite: q.rite && { i: q.rite.i, at: q.rite.at }, job: j ? { ...j.o, stage: j.stage, by: j.o.by, until: j.until } : null })); this.keep(q); }
   add(q, n) { q.money = int(q.money + n, 0, MOST); }
   state() { return { t: 'world', cm: this.cm, tax: this.tax, guns: this.guns, fund: Math.round(this.fund), boom: this.boom, since: this.since, of: this.offers, el: this.elect && { phase: this.elect.phase, at: this.elect.at, c: this.elect.c, n: this.elect.c.map((i) => Object.values(this.elect.v).filter((x) => x === i).length) }, who: [...this.room.p.values()].map((q) => [q.id, q.ward, q.pw, Math.round(q.hp), Math.round(q.vhp)]) }; }
   // ---- work ----

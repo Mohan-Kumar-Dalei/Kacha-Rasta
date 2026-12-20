@@ -23,12 +23,13 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 #give h2 { font-size: 26px; overflow-wrap: anywhere; }
 dl { display: flex; flex-wrap: wrap; gap: 10px 32px; margin: 12px 0 22px; } dt { font-size: 14px; opacity: .75; } dd { margin: 0; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .sums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 14px; } .sums button { padding: 11px 4px; background: rgb(243 240 230 / .12); font-size: 16px; } .sums button:hover { background: rgb(243 240 230 / .22); }
+.alt { width: 100%; margin-top: 10px; padding: 13px; border: 2px solid var(--cap); background: none; color: var(--cap); font-size: 19px; font-weight: 700; } .alt:hover:enabled { background: rgb(242 183 5 / .14); } .fine { margin-top: 8px; font-size: 15px; opacity: .8; }
 #say { min-height: 26px; margin-top: 18px; font-size: 17px; } #say.bad { color: #ff9a86; }
 </style>
 </head>
 <body>
 <main>
-  <h1>KACCHA RASTA</h1><p>Give a player money in the game</p>
+  <h1>KACCHA RASTA</h1><p>Give a player money, or unlock everything for them</p>
   <form id="find">
     <label>Developer password<input id="pass" type="password" autocomplete="current-password" required></label>
     <label>Player's account name<input id="name" maxlength="14" autocomplete="off" spellcheck="false" required></label>
@@ -40,6 +41,8 @@ dl { display: flex; flex-wrap: wrap; gap: 10px 32px; margin: 12px 0 22px; } dt {
     <div class="sums"></div>
     <label>Amount in ₹<input id="amount" type="number" min="1" max="10000000" step="1" inputmode="numeric" required></label>
     <button class="go">Add money</button>
+    <button type="button" class="alt" id="open">Unlock everything</button>
+    <p class="fine" id="opened">Every vehicle, weapon and power, and the Palm Heights pass. This cannot be taken back.</p>
   </form>
   <p id="say" role="status"></p>
 </main>
@@ -47,16 +50,17 @@ dl { display: flex; flex-wrap: wrap; gap: 10px 32px; margin: 12px 0 22px; } dt {
 const $ = (id) => document.getElementById(id), rs = (n) => '₹' + Number(n).toLocaleString('en-IN'); let player = '';
 const say = (s, bad) => { $('say').textContent = s; $('say').className = bad ? 'bad' : ''; };
 async function ask(o) {
-  const B = document.querySelectorAll('.go'); B.forEach((b) => { b.disabled = true; }); say('One moment');
+  const B = document.querySelectorAll('.go, .alt'); let all = $('open').dataset.done; B.forEach((b) => { b.disabled = true; }); say('One moment');
   try {
     const r = await fetch('/api/admin', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pass: $('pass').value, ...o }) }), m = await r.json(); if (!m.ok) { say(m.err, 1); return null; }
-    player = m.name; $('who').textContent = m.name; $('money').textContent = m.money === null ? 'New player' : rs(m.money); $('wait').textContent = rs(m.waiting); $('jobs').textContent = m.jobs; $('give').hidden = false; say(''); return m;
-  } catch { say('The server did not answer. Try again.', 1); return null; } finally { B.forEach((b) => { b.disabled = false; }); }
+    player = m.name; $('who').textContent = m.name; $('money').textContent = m.money === null ? 'New player' : rs(m.money); $('wait').textContent = rs(m.waiting); $('jobs').textContent = m.jobs; all = $('open').dataset.done = m.all ? '1' : ''; $('open').textContent = all ? 'Everything is unlocked' : 'Unlock everything'; $('give').hidden = false; say(''); return m;
+  } catch { say('The server did not answer. Try again.', 1); return null; } finally { B.forEach((b) => { b.disabled = b.id === 'open' && !!all; }); }
 }
 for (const n of [10000, 100000, 1000000, 10000000]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = { 10000: '10,000', 100000: '1 lakh', 1000000: '10 lakh', 10000000: '1 crore' }[n]; b.onclick = () => { $('amount').value = n; $('amount').focus(); }; document.querySelector('.sums').append(b); }
 $('name').oninput = () => { $('give').hidden = true; say(''); };
 $('find').onsubmit = (e) => { e.preventDefault(); $('give').hidden = true; ask({ do: 'look', name: $('name').value.trim() }); };
 $('give').onsubmit = async (e) => { e.preventDefault(); const n = Number($('amount').value), p = player; if (await ask({ do: 'give', name: p, amount: n })) { $('amount').value = ''; say(`${rs(n)} sent to ${p}. It arrives within seconds if they are playing, or the next time they sign in.`); } };
+$('open').onclick = async () => { const p = player; if (await ask({ do: 'open', name: p })) say(`Everything is unlocked for ${p}. It arrives within seconds if they are playing, or the next time they sign in.`); };
 </script>
 </body>
 </html>

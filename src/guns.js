@@ -14,4 +14,9 @@ export async function loadGuns(...ids) {
 // null until it has arrived
 export function gunMesh(id, lod = 0) { const g = G[id]?.got; if (!g) { if (!G[id]) loadGuns(id); return null; } const m = new THREE.Mesh(g.geo[lod], g.mat); m.castShadow = lod === 0; m.name = id; return m; }
 export const gunLod = (m, lod) => { const g = G[m.name]?.got; if (g && m.geometry !== g.geo[lod]) m.geometry = g.geo[lod]; };
+// the weapon seen from its side, as one flat shape for the corner of the screen
+export function gunShape(id, c) {
+  const g = G[id]?.got; if (!g) { if (!G[id]) loadGuns(id); return false; } const o = g.geo[0], p = o.attributes.position, ix = o.index, x = c.getContext('2d'); o.computeBoundingBox(); const b = o.boundingBox, w = b.max.z - b.min.z, h = b.max.y - b.min.y, k = Math.min((c.width - 4) / w, (c.height - 4) / h), X = (i) => 2 + (p.getZ(i) - b.min.z) * k, Y = (i) => c.height / 2 + (b.min.y + h / 2 - p.getY(i)) * k;
+  x.clearRect(0, 0, c.width, c.height); x.fillStyle = x.strokeStyle = '#f3f0e6'; x.lineWidth = 0.7; x.beginPath(); for (let i = 0; i < ix.count; i += 3) { const [q, r, s] = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)], turn = (X(r) - X(q)) * (Y(s) - Y(q)) - (X(s) - X(q)) * (Y(r) - Y(q)), [m, n] = turn > 0 ? [r, s] : [s, r]; x.moveTo(X(q), Y(q)); x.lineTo(X(m), Y(m)); x.lineTo(X(n), Y(n)); x.closePath(); } x.fill(); x.stroke(); return true;
+}
 export { ARMS };

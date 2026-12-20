@@ -12,6 +12,7 @@ export async function admin(req, res) {
     const now = Date.now(); if (now - since > 60000) { since = now; wrong = 0; } if (wrong >= 8) return out(429, { err: 'Too many wrong tries. Wait a minute.' }); if (!timingSafeEqual(sha(m.pass), sha(key))) { wrong++; return out(401, { err: 'Wrong password' }); }
     const acc = store(), name = String(m.name || '').trim(); if (!/^[A-Za-z0-9_]{3,14}$/.test(name)) return out(400, { err: 'Type the player\'s account name' }); if (acc.off) return out(503, { err: 'Set MONGODB_URI on the server first' });
     if (m.do === 'give') { const n = Math.floor(Number(m.amount)); if (!(n >= 1 && n <= MOST)) return out(400, { err: `Type an amount from 1 to ${MOST.toLocaleString('en-IN')}` }); if (!(await acc.give(name, n))) return out(404, { err: 'No account has that name' }); console.log(`admin: ${n} to ${name}`); }
+    if (m.do === 'open') { if (!(await acc.unlock(name))) return out(404, { err: 'No account has that name' }); console.log(`admin: everything unlocked for ${name}`); }
     const p = await acc.look(name); return p ? out(200, { ok: true, ...p }) : out(404, { err: 'No account has that name' });
   } catch (e) { console.error('admin', e.message); out(500, { err: 'The server could not do that. Try again.' }); }
 }

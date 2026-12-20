@@ -38,6 +38,9 @@ function bicycle() {
   return K.geo('a');
 }
 const T = {};
+// Vehicles leave the factory on road tyres. The blocks come with the garage's off-road
+// tyres, coarser at every stage. Only those built for mud wear them from the start.
+const MUD = ['truck', 'bike', 'cycle'], shod = (id, d, n = 0) => (!d || MUD.includes(id) ? d : n ? { ...d, knob: Math.max(d.knob, 0.015 + 0.005 * n), rows: 4, pitch: Math.max(d.pitch || 0, 0.095) } : { ...d, knob: Math.min(d.knob, 0.006), rows: 5, pitch: 0.055 });
 
 export async function loadCars(aniso = 4, base = '/cars/') {
   const tl = new THREE.TextureLoader(), tex = async (u, srgb) => { const t = await tl.loadAsync(base + u); t.flipY = false; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
@@ -85,10 +88,10 @@ const both = (f) => { f(1); f(-1); }, unit = (f) => { const K = new Kit(); f(K);
 function wheelInto(K, W) { for (const k in W.s) { const g = W.geo(k), S = (K.s[k] ||= { p: [], n: [], c: [], u: [] }); g.applyMatrix4(K.top); S.p.push(...g.attributes.position.array); S.n.push(...g.attributes.normal.array); S.c.push(...g.attributes.color.array); S.u.push(...g.attributes.uv.array); } }
 
 // the 4x4's roof load: rack, spare wheel, jerry cans, a chest
-function roofLoad(K, t, S) {
+function roofLoad(K, t, S, mods) {
   const y = 2.0, z0 = 0.02, z1 = -1.95, w = 0.6; for (const h of [0, 0.13]) { both((s) => K.bar('metal', [s * w, y + h, z0], [s * w, y + h, z1], 0.014, BLK, 8)); for (const z of [z0, z1]) K.bar('metal', [-w, y + h, z], [w, y + h, z], 0.014, BLK, 8); }
   for (let i = 0; i < 9; i++) K.box('metal', w * 2, 0.012, 0.05, 0, y - 0.004, z0 + ((i + 0.5) / 9) * (z1 - z0), 0x232527, 0.004); both((s) => { for (const z of [z0, -0.65, -1.3, z1]) { K.bar('metal', [s * w, y, z], [s * w, y + 0.13, z], 0.011, BLK, 6); K.bar('metal', [s * w, y, z], [s * (w + 0.03), y - 0.14, z], 0.013, BLK, 6); } });
-  K.push(0.12, y + 0.17, -0.5, 0, 0, Math.PI / 2); wheelInto(K, wheel(S.axles[0].r, S.axles[0].w, V.suv.wheel)); K.pop();
+  K.push(0.12, y + 0.17, -0.5, 0, 0, Math.PI / 2); wheelInto(K, wheel(S.axles[0].r, S.axles[0].w, shod('suv', V.suv.wheel, mods.tyres))); K.pop();
   for (const x of [-0.42, -0.24]) { K.box('coat', 0.15, 0.42, 0.32, x, y + 0.22, -1.2, RED, 0.03); K.box('coat', 0.155, 0.04, 0.2, x, y + 0.24, -1.2, 0x8d1d15, 0.01); K.cyl('trim', 0.026, 0.026, 0.05, x, y + 0.45, -1.1, BLK, 10); }
   K.box('coat', 0.62, 0.26, 0.5, 0.2, y + 0.14, -1.35, 0x43492f, 0.03); for (const x of [0, 0.4]) K.box('trim', 0.05, 0.275, 0.515, x, y + 0.142, -1.35, 0x1c1d1a, 0.006); K.box('cloth', 1.0, 0.2, 0.22, 0, y + 0.12, -1.78, 0x6b5a3c, 0.07);
 }
@@ -118,7 +121,7 @@ export function buildVehicle(id, colour = 0, name = 'KR 07', o = {}) {
   };
   lod('body', shell); let fork, nose; if (t.lods[0].fork) { const y = 1.15, z = 0.45, tilt = new THREE.Group(), back = new THREE.Group(); nose = new THREE.Group(); fork = new THREE.Group(); tilt.position.set(0, y, z); tilt.rotation.x = -0.44; shell.add(tilt); tilt.add(fork); fork.add(back); back.rotation.x = 0.44; nose.position.set(0, -y, -z); back.add(nose); lod('fork', nose); }
 
-  const K = new Kit(); fitParts(K, t, S, id, mods); if (id === 'suv') roofLoad(K, t, S); if (Object.keys(K.s).length) shell.add(K.build(mat));
+  const K = new Kit(); fitParts(K, t, S, id, mods); if (id === 'suv') roofLoad(K, t, S, mods); if (Object.keys(K.s).length) shell.add(K.build(mat));
   const crew = new THREE.Group(); let hat = null; shell.add(crew);
   if (id === 'bike') { const d = rider(o.who === undefined ? looks(1, seed) : charLook(o.who, o.pw), [0.36, 0.2, 0.5], [0.2, -0.6, 0.06]); if (d) { d.position.fromArray(v.hip); const h = new Kit(); helmet(h); const hm = h.build(mat); hm.position.copy(d.userData.head); hm.scale.setScalar(0.92); hm.quaternion.copy(d.userData.headQ); d.add(hm); hat = hm; crew.add(d); } }
   else if (v.hip) { const d = driver(o.who === undefined ? looks(1, seed) : charLook(o.who, o.pw), GRIPS(id, v.hip, 0.96), LEGS(id, v.hip)); if (d) { d.position.fromArray(v.hip); d.scale.setScalar(0.96); crew.add(d); } }
@@ -132,7 +135,7 @@ export function buildVehicle(id, colour = 0, name = 'KR 07', o = {}) {
 
   // wheels, then the suspension you can watch working
   const lift = o.lift || 0, big = o.big || 1, hubs = [], wheels = [], rigs = new THREE.Group(), rig = new Rig(rigs, mat), L = v.live; G.add(rigs); shell.position.y = lift;
-  const geo = (a, d) => { const k = wheel(a.r, a.w, d); return Object.keys(k.s).map((s) => [s, k.geo(s)]); }, sets = []; S.axles.forEach((a, i) => sets.push(i && !v.rear && a.w === S.axles[0].w ? sets[0] : i > 1 ? sets[1] : geo(a, (i && v.rear) || v.wheel)));
+  const geo = (a, d) => { const k = wheel(a.r, a.w, d); return Object.keys(k.s).map((s) => [s, k.geo(s)]); }, sets = []; S.axles.forEach((a, i) => sets.push(i && !v.rear && a.w === S.axles[0].w ? sets[0] : i > 1 ? sets[1] : geo(a, shod(id, (i && v.rear) || v.wheel, mods.tyres))));
   S.axles.forEach((a, ai) => (a.track ? [1, -1] : [0]).forEach((s) => { const piv = new THREE.Group(), spin = new THREE.Group(); for (const [k, g] of sets[ai]) { const m = new THREE.Mesh(g, mat[k]); m.castShadow = true; m.receiveShadow = k !== 'rubber'; if (s < 0) m.rotation.y = Math.PI; spin.add(m); } spin.scale.setScalar(big); piv.add(spin); G.add(piv); piv.position.set((s * a.track) / 2, a.r * big, a.z); hubs.push(piv.position); wheels.push({ piv, spin, a, s, y0: a.r * big - a.travel * a.sag }); }));
   let i = 0; const W = (w, x, y, z) => ({ w, p: [x, y, z] }), O = (x, y, z) => ({ w: -1, p: [x, y + lift, z] });
   for (const a of S.axles) {
@@ -175,7 +178,7 @@ export function fleet(id, scene, max, q) {
   const L = [1, 2].map((n, lod) => { const o = t.lods[n], paint = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3), list = []; for (const k of ['body', 'fork']) if (o[k]) { const g = new THREE.BufferGeometry(); g.index = o[k].index; for (const a in o[k].attributes) g.setAttribute(a, o[k].attributes[a]); g.setAttribute('aPaint', paint); list.push(add(g, skin, max, !lod || !q.low)); } if (o.glass) { const w = add(o.glass, glass, max, false); w.renderOrder = 2; list.push(w); } return { list, paint, n: 0 }; });
   // each wheel as one piece; a plain one for far away
   const flat = (a, d, far) => { const K = wheel(a.r, a.w, far ? { ...d, knob: 0, style: 'steel', holes: 0, nuts: 0 } : { ...d, rows: Math.min(2, d.rows || 2), pitch: Math.max(0.12, d.pitch || 0) }), O = new Kit(), A = (O.s.a = { p: [], n: [], c: [], u: [] }); for (const k in K.s) for (const c in A) for (const x of K.s[k][c]) A[c].push(x); return O.geo('a'); };
-  const rear = v.rear && S.axles[1], hubs = S.axles.flatMap((a, i) => (a.track ? [1, -1] : [0]).map((s) => ({ x: (s * a.track) / 2, r: a.r, z: a.z, s, steer: a.steer, set: i && rear ? 1 : 0 }))), WH = [0, 1].map((lod) => [[S.axles[0], v.wheel], ...(rear ? [[rear, v.rear]] : [])].map(([a, d]) => ({ im: add(flat(a, d, lod), vc, max * hubs.length, !lod || !q.low), n: 0 })));
+  const rear = v.rear && S.axles[1], hubs = S.axles.flatMap((a, i) => (a.track ? [1, -1] : [0]).map((s) => ({ x: (s * a.track) / 2, r: a.r, z: a.z, s, steer: a.steer, set: i && rear ? 1 : 0 }))), WH = [0, 1].map((lod) => [[S.axles[0], shod(id, v.wheel)], ...(rear ? [[rear, shod(id, v.rear)]] : [])].map(([a, d]) => ({ im: add(flat(a, d, lod), vc, max * hubs.length, !lod || !q.low), n: 0 })));
   const man = cyc ? rider({ ...looks(1, 9), kind: 1 }, [0.28, 0.12, 0.4], [0.12, -0.62, 0.22]) : id === 'bike' ? rider({ ...looks(1, 5), kind: 1 }, [0.36, 0.2, 0.5], [0.2, -0.6, 0.06]) : v.hip ? driver(looks(1, id.length), GRIPS(id, v.hip, 0.96), LEGS(id, v.hip)) : null, crew = man && add(man.geometry, man.material, max, id === 'bike' || cyc), seat = v.hip && new THREE.Matrix4().makeTranslation(...v.hip);
   const K = new Kit(); for (const [list, c, k, d] of [[v.head, 0xfff1cf, 5, 1], [v.tail, 0x8a1208, 4, -1]]) for (const [x, y, r] of list) for (const s of x ? [1, -1] : [1]) K.quad('g', r * k, r * k, s * x, y, t.nose(s * x, y, d) + d * 0.05, c);
   if (cyc) K.quad('g', 0.12, 0.12, 0, 0.8, 0.5, 0xfff1cf); const lamps = add(K.geo('g'), new THREE.MeshBasicMaterial({ map: glowTex(), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }), max, false); lamps.renderOrder = 3;
