@@ -57,7 +57,7 @@ void main(){ vec3 v=normalize(d); float y=max(v.y,0.), s=max(dot(v,sun),0.), az=
   for(int i=0;i<${steps};i++){ if(o.a>.97) break; vec3 p=v*(t0+dt*(float(i)+jit)); p.xz+=vec2(3.7,1.9); float e=thick(p); if(e<.01) continue; float bl=0.; for(int j=1;j<4;j++) bl+=thick(p+L*.1*float(j)); float li=exp(-bl*1.25)*(1.-exp(-e*6.))*1.35; vec3 cc=mix(shadeC,litC,clamp(li,0.,1.2)); float al=clamp(e*.6*${(16 / steps).toFixed(2)},0.,1.); o.rgb+=(1.-o.a)*al*cc; o.a+=(1.-o.a)*al; }
   float far=smoothstep(.09,.3,v.y); vec3 cl=o.rgb/max(o.a,1e-3)+sunC*pow(s,9.)*.55*(1.-o.a)*(1.-night); cl=mix(mix(mid,warm,az*.6),cl,.35+.65*far); c=mix(c,cl,o.a*far*.94);
  }
- c+=sunC*smoothstep(.9998,.99992,s)*24.*(1.-night); if(v.y<0.) c=mix(mix(low,warm,(.1+.6*az*az*az)*(1.-night)),mid*.5,min(1.,-v.y*4.)); gl_FragColor=vec4(c,1.); }`;
+ c+=sunC*smoothstep(.9998,.99992,s)*24.*(1.-night); if(v.y<0.) c=mix(mix(low,warm,(.1+.6*az*az*az)*(1.-night)),vec3(.62,.47,.31)*dot(mid,vec3(.3,.5,.2))*.75,min(1.,-v.y*5.)); /* below the horizon: earth, for what metal and glass reflect */ gl_FragColor=vec4(c,1.); }`;
 
 const cA = new THREE.Color(), cB = new THREE.Color();
 export class Sky {

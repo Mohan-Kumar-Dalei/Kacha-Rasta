@@ -45,8 +45,9 @@ def run(id):
             if id == 'brougham' and not wh and part == 'body' and key in ('chrome', 'gloss', 'metal', 'dull'): # the cabin: no mirrors in there, and the front of it makes room for the game's own dash
                 if n.startswith(c['helm']): continue
                 tc = Pc[I].mean(1); inn = (np.abs(tc[:, 0]) < .74) & (tc[:, 1] < 1.0) & (tc[:, 1] > .4) & (tc[:, 2] > -1.5) & (tc[:, 2] < .85); J = I[inn & ~((tc[:, 2] > .12) & (tc[:, 1] > .62))]; I = I[~inn]
-                if len(J): o.add(part, Pc, Nc, o.uv('dull', np.zeros((len(Pc), 2))), J, [*enc((.13, .03, .026)), 0])
+                if len(J): o.add('fill', Pc, Nc, o.uv('dull', np.zeros((len(Pc), 2))), J, [*enc((.13, .03, .026)), 0])
                 if not len(I): continue
+            if id == 'brougham' and part == 'body': part = 'grill' if n.startswith(('radiator', 'OrangeCover', 'HeadlightCover')) else 'fill' if n.startswith(('instrumentpanel', 'Cube', 'Transmission', 'ignition', 'Circle')) else part # each with its own share of the triangles
             o.add(part, Pc, Nc, o.uv(key, np.zeros((len(Pc), 2))), I, [*enc(col), a])
         if not wh and (np.abs(P).max() > 2.9): print('  far out', n, P.min(0).round(2), P.max(0).round(2))
     lo, hi = np.min(box, 0), np.max(box, 0); f, r = hub[1, 1], hub[1, -1]; tr = lambda e: [round((hub[1, e][0]-hub[-1, e][0])*k, 3), round(hub[1, e][3]*k, 3), round(hub[1, e][4]*k, 3)]
