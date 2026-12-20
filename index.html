@@ -1,72 +1,54 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#120d1f" />
-  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
-  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="description" content="TOOFAN — an open-world storm-line swinging game in a neon city." />
-  <title>TOOFAN: Neon Bay</title>
-  <link rel="stylesheet" href="/src/style.css" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KACCHA RASTA – an off-road world to share</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M6 14a10 10 0 0 1 20 0z' fill='%23f2b705'/%3E%3Cpath d='M6 14h20v16H6z' fill='%23f3f0e6'/%3E%3Cpath d='M10 19h12v3H10zm2 5h8v3h-8z' fill='%23191917'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
-  <div id="hud" class="hidden">
-    <div id="hud-score"><div class="label">SCORE</div><div id="score">0</div><div id="combo"></div><div id="combo-bar"><i></i></div></div>
-    <div id="hud-mission" class="hidden"><div id="mission-title"></div><div id="mission-timer"></div><div id="mission-goal"></div></div>
-    <div id="hud-speed"><span id="speed">0</span><small>km/h</small><div id="flow-bar"><i id="flow"></i></div><div id="clock"></div></div>
-    <div id="hud-ammo"><div class="label">WEB SHOTS</div><div id="ammo"></div></div>
-    <div id="popups"></div>
-    <div id="prompt" class="hidden"></div>
-    <div id="waypoint" class="hidden"><div class="arrow"></div><span></span></div>
-    <div id="crosshair"></div>
-    <div id="lock" class="hidden"></div>
-    <div id="perch" class="hidden"></div>
-    <button id="pause-btn" aria-label="Pause">II</button>
-  </div>
-  <div id="touch" class="hidden">
-    <div id="stick-zone"><div id="stick"><div id="knob"></div></div></div>
-    <div id="look-zone"></div>
-    <div id="buttons">
-      <button data-btn="swing" class="big">SWING</button>
-      <button data-btn="jump">JUMP</button>
-      <button data-btn="zip">ZIP</button>
-      <button data-btn="trick">TRICK</button>
-      <button data-btn="dive">DIVE</button>
-      <button data-btn="interact" id="btn-interact" class="hidden">START</button>
-    </div>
-  </div>
-  <div id="menu">
-    <div class="panel">
-      <h1>TOOFAN</h1>
-      <p class="tag">Storm-line runner of Neon Bay</p>
-      <div id="loading">Building the city…</div>
-      <button id="play" class="hidden">PLAY</button>
-      <div class="row">
-        <label>Quality <select id="quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
-        <label><input type="checkbox" id="sound" checked /> Sound</label>
-      </div>
-      <div class="row">
-        <label>Time <select id="tod"><option value="auto">Day cycle</option><option value="7">Morning</option><option value="12.5">Noon</option><option value="17.9">Sunset</option><option value="22">Night</option></select></label>
-        <label>Weather <select id="weather"><option value="auto">Changing</option><option value="clear">Clear</option><option value="cloudy">Cloudy</option><option value="rain">Rain</option><option value="storm">Storm</option></select></label>
-      </div>
-      <div id="controls-help">
-        <div class="desk">
-          <b>W A S D</b> move · <b>Mouse</b> look · <b>Hold Left-click / Shift</b> swing, sprint, wall-run<br />
-          Let go of a swing while climbing, when the <b>ring</b> lights up, for a perfect release<br />
-          <b>Space</b> jump · in the air: <b>web zip</b> · while sprinting: hold for a <b>charged jump</b><br />
-          <b>C</b> dive in the air, slide while running · <b>Right-click / F</b> zip to the marked edge, <b>Space</b> on arrival to launch<br />
-          <b>E / Middle-click</b> web shot · <b>Q</b> trick (with a direction) · <b>G</b> start a mission at a beam (orange: Ring Rush, green: Rooftop Rescue) and grab people<br />
-          <b>R</b> respawn · <b>T</b> skip time · <b>Y</b> change weather · <b>Esc</b> pause
-        </div>
-        <div class="mob">Left thumb: move · Right thumb: look · Hold <b>SWING</b> in the air to swing, on the ground to sprint · <b>DIVE</b> while sprinting to slide · <b>START</b> / <b>GRAB</b> appears at a mission beam</div>
-      </div>
-      <div id="best"></div>
-    </div>
-  </div>
-  <script type="module" src="/src/main.js"></script>
+<canvas id="gl"></canvas>
+
+<div id="load" class="full"><canvas></canvas><div class="hub"><em id="lpc">0</em><small>%</small></div><h1>KACCHA RASTA</h1><span id="ltext">Shaping the land</span><p></p></div>
+
+<section id="menu" class="full" hidden>
+  <header><h1>KACCHA RASTA</h1><p>One open world: three cities far apart, and a jungle in between. Drive, work and rule it with friends.</p></header>
+  <nav id="vehs" aria-label="Choose a vehicle"></nav>
+  <div id="spec"></div>
+  <form id="go" autocomplete="off">
+    <label>Name<input id="name" maxlength="14" placeholder="Driver"></label>
+    <fieldset id="acct"><legend>Account</legend></fieldset>
+    <fieldset id="rooms"><legend>Servers</legend>
+      <button type="button" data-tab="pub" aria-pressed="true">Public</button><button type="button" data-tab="prv" aria-pressed="false">Private</button>
+      <div id="pub"><ul id="list"></ul><button type="button" id="mkpub">Create a public server</button></div>
+      <div id="prv" hidden><div class="code"><input id="room" maxlength="12" placeholder="Server code" aria-label="Server code"><button type="button" id="joinprv">Join</button></div><button type="button" id="mkprv">Create a private server</button><small>You get a code to share. Only people with the code can join.</small></div>
+    </fieldset>
+    <fieldset id="times"><legend>Time of day</legend></fieldset>
+    <fieldset id="quals"><legend>Graphics</legend></fieldset>
+    <button type="submit">Quick play</button>
+  </form>
+</section>
+
+<div id="hud" hidden>
+  <div id="tags"></div>
+  <div id="top"><div id="race" hidden></div><div id="big"></div></div>
+  <ul id="who"></ul>
+  <div id="net"></div>
+  <div id="purse"><b id="cash"></b><span id="lives"></span><div id="hp" hidden><u></u><span></span></div><p id="task"></p></div>
+  <div id="scope" hidden></div>
+  <div id="aim" hidden></div>
+  <canvas id="wheel" width="1000" height="1000" hidden></canvas>
+  <div id="ammo" hidden></div>
+  <div id="hint"></div>
+  <div id="left"><div id="chat" aria-live="polite"></div><input id="say" maxlength="120" placeholder="Type a message, then Enter" hidden><canvas id="mini" width="200" height="200" title="Open the map"></canvas></div>
+  <div id="dash"><div id="flags"></div><div id="box"></div><canvas id="susp" width="150" height="176"></canvas><div class="stone" id="speed"><i></i><div><b id="kmh">0</b><small>km/h</small><div id="rev"><u></u></div><em id="gear">N</em></div></div></div>
+  <div id="note"></div>
+</div>
+
+<div id="map" class="full" hidden><canvas width="1024" height="1024"></canvas><p id="maptext">Click to mark where you want to go. Click the mark again to remove it. Blue squares are garages. <kbd>M</kbd> closes the map.</p></div>
+<div id="panel" class="full" hidden><div><header><h2>City board</h2><span id="pmoney"></span><button id="pclose" type="button" aria-label="Close">Close</button></header><nav></nav><div id="pbody"></div></div></div>
+<div id="help" class="full" hidden><div><div id="keys"></div><div id="races"><h2>Start a race</h2></div><p class="btns"><button id="resume">Back to driving</button><button id="exit" class="alt">Main menu</button></p><p id="credit"></p></div></div>
+<script type="module" src="/src/main.js"></script>
 </body>
 </html>

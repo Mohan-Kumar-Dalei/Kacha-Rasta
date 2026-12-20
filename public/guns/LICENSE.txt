@@ -1,0 +1,8 @@
+Weapons. All five are licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Changed for this game: simplified, resized, textures made smaller, markings removed.
+
+Pistol                "9mm Pistol" by TORI106  https://sketchfab.com/3d-models/43bc09f5aace4346a8a2b6e1580fc03f
+Submachine gun        "Saiga-9mm" by rwroclav  https://sketchfab.com/3d-models/3d031dfeb2ad45beb19e89977225a631
+Shotgun               "Shotgun MR-133 (animated)" by VITALIY MARUSEV  https://sketchfab.com/3d-models/567b79c2367e4b0d8090a1bafd7cafcc
+Rifle                 "AK-74M Assault Rifle" by FJH  https://sketchfab.com/3d-models/9084c3bae8224d338103997bc3101480
+Sniper rifle          "Sniper" by DJMaesen  https://sketchfab.com/3d-models/cdefd833b4b5407ba32c53c9e7f50cae

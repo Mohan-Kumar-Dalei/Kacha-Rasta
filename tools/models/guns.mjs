@@ -1,0 +1,27 @@
+// The weapons: node tools/models/guns.mjs <folder with the GLBs> <folder for loose pictures>
+// (runs tools/models/gunpics.py by itself). Writes public/guns/*: metres, barrel along +z,
+// the trigger hand at 0,0,0. Two detail levels, all parts in one mesh with one picture.
+import fs from 'fs'; import { execFileSync } from 'child_process'; import * as THREE from 'three'; import { load, box } from './glb.mjs'; import { MeshoptSimplifier as MS } from 'three/examples/jsm/libs/meshopt_simplifier.module.js';
+const [, , SRC, TMP] = process.argv, V = THREE.Vector3; await MS.ready;
+const turn = (y) => () => new THREE.Matrix4().makeRotationY(y);
+const LIST = {
+  pistol: { src: '43bc0', s: 0.086, m: turn(Math.PI / 2), grip: [0, -0.022, -0.062], lo: 500 },
+  rifle: { src: '9084c', s: 0.01, m: turn(Math.PI), skip: /Round_|Shell_/, grip: [0.008, -0.075, -0.15] },
+  shotgun: { src: '567b7', s: 0.004, m: turn(0), skip: /Object001/, grip: [0.15, -0.072, -0.55] },
+  smg: { src: '3d031', s: 0.82, m: (T) => { const c = (re) => { const q = T.filter((t) => re.test(t.node)), o = new V(); let w = 0; for (const t of q) { const a = new V(t.p[3] - t.p[0], t.p[4] - t.p[1], t.p[5] - t.p[2]).cross(new V(t.p[6] - t.p[0], t.p[7] - t.p[1], t.p[8] - t.p[2])).length(); w += a; for (let i = 0; i < 9; i++) o.setComponent(i % 3, o.getComponent(i % 3) + (t.p[i] * a) / 3); } return o.divideScalar(w); }; const z = c(/Cylinder005_low/).sub(c(/Cylinder008_low/)).normalize(), up = c(/Cylinder008_low/).sub(c(/Box026_low/)), x = up.clone().cross(z).normalize(), y = z.clone().cross(x); return new THREE.Matrix4().makeBasis(x, y, z).transpose(); }, grip: [0, 0.184, 0] },
+  sniper: { src: 'cdefd', s: 0.0072, m: turn(0), grip: [0, -0.006, 0], lo: 800 },
+};
+const out = {}, jobs = [];
+for (const [id, o] of Object.entries(LIST)) {
+  const g = load(`${SRC}/${o.src}.glb`); let T = g.tris.filter((t) => !(o.skip && o.skip.test(t.node))); const M = o.m(T), q = new V(), ms = [...new Set(T.map((t) => t.m))], nm = ms.length;
+  for (const t of T) { for (let i = 0; i < 9; i += 3) { q.set(t.p[i], t.p[i + 1], t.p[i + 2]).applyMatrix4(M).multiplyScalar(o.s).toArray(t.p, i); q.set(t.n[i], t.n[i + 1], t.n[i + 2]).applyMatrix4(M).toArray(t.n, i); } }
+  const [a0, b0] = box(T); if (!process.env.RAW) for (const t of T) for (let i = 0; i < 9; i++) t.p[i] -= o.grip[i % 3]; const [a, b] = box(T);
+  const key = new Map(), P = [], N = [], U = [], I = []; for (const t of T) { const k = ms.indexOf(t.m); const fl = [Math.floor(Math.min(t.u[0], t.u[2], t.u[4]) + 1e-4), Math.floor(Math.min(t.u[1], t.u[3], t.u[5]) + 1e-4)]; for (let e = 0; e < 3; e++) { const p = t.p.slice(e * 3, e * 3 + 3), n = t.n.slice(e * 3, e * 3 + 3), u = [(Math.min(1, Math.max(0, t.u[e * 2] - fl[0])) + k) / nm, Math.min(1, Math.max(0, t.u[e * 2 + 1] - fl[1]))], s = [...p.map((x) => Math.round(x * 2e4)), ...n.map((x) => Math.round(x * 20)), ...u.map((x) => Math.round(x * 4096))].join(); let i = key.get(s); if (i === undefined) { i = P.length / 3; key.set(s, i); P.push(...p); N.push(...n); U.push(...u); } I.push(i); } }
+  const pos = new Float32Array(P), att = new Float32Array((P.length / 3) * 5); for (let i = 0; i < P.length / 3; i++) { att.set(N.slice(i * 3, i * 3 + 3), i * 5); att.set(U.slice(i * 2, i * 2 + 2), i * 5 + 3); }
+  const ix = new Uint32Array(I), thin = (want, err) => { let [r] = MS.simplifyWithAttributes(ix, pos, 3, att, 5, [0.2, 0.2, 0.2, 0.6, 0.6], null, Math.min(ix.length, want * 3), err, []); if (r.length > want * 4.5) [r] = MS.simplifySloppy(ix, pos, 3, null, want * 3, 0.1); return r; };
+  const lods = [thin(id === 'pistol' ? 3600 : 5200, 0.02), thin(o.lo || 700, 0.08)], parts = []; let at = 0; const L = lods.map((J) => { const mp = new Map(), v = []; const K = Array.from(J, (i) => { let k = mp.get(i); if (k === undefined) { k = v.length; mp.set(i, k); v.push(i); } return k; }); const n = v.length, m = K.length, B = Buffer.alloc(n * 24 + m * 2 + (m % 2) * 2); let w = 0; for (const i of v) for (let c = 0; c < 3; c++) { B.writeFloatLE(P[i * 3 + c], w); w += 4; } for (const i of v) for (let c = 0; c < 2; c++) { B.writeFloatLE(U[i * 2 + c], w); w += 4; } for (const i of v) { const l = Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1; for (let c = 0; c < 3; c++) B.writeInt8(Math.round((N[i * 3 + c] / l) * 127), w++); w++; } for (const i of K) { B.writeUInt16LE(i, w); w += 2; } parts.push(B); const e = [at, n, m]; at += B.length; return e; });
+  fs.writeFileSync(`public/guns/${id}.bin`, Buffer.concat(parts)); out[id] = { lods: L, box: [a, b].map((v) => v.map((x) => +x.toFixed(3))) }; console.log(id.padEnd(8), T.length, '->', L.map((l) => l[2] / 3).join(' / '), 'raw', [a0, b0].map((v) => v.map((x) => x.toFixed(3)).join()).join(' | '));
+  const B = fs.readFileSync(`${SRC}/${o.src}.glb`), jl = B.readUInt32LE(12), bin = B.subarray(28 + jl), img = (t, n) => { const v = g.j.bufferViews[g.j.images[g.j.textures[t.index].source].bufferView], f = `${TMP}/${id}_${n}`; fs.writeFileSync(f, bin.subarray(v.byteOffset || 0, (v.byteOffset || 0) + v.byteLength)); return f; };
+  jobs.push({ id, c: ms.map((m, k) => img(g.j.materials[m].pbrMetallicRoughness.baseColorTexture, 'c' + k)), n: ms.map((m, k) => img(g.j.materials[m].normalTexture, 'n' + k)), r: ms.map((m, k) => img(g.j.materials[m].pbrMetallicRoughness.metallicRoughnessTexture, 'r' + k)) });
+}
+fs.writeFileSync('public/guns/index.json', JSON.stringify(out)); fs.writeFileSync(TMP + '/jobs.json', JSON.stringify(jobs)); execFileSync('python', ['-I', 'tools/models/gunpics.py', TMP], { stdio: 'inherit' });

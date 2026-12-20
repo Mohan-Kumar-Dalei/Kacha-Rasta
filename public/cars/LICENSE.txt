@@ -1,0 +1,19 @@
+Vehicle bodies. The first six are licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Changed for this game: wheels, badges and plates removed, simplified, repainted, SUV body cleaned, repainted and partly rebuilt, interior added, steering wheels separated.
+
+4x4 SUV     "Older Matte Land Cruiser" by jtressle        https://sketchfab.com/3d-models/6fc05e37e8174446884981282dbc7a0d
+Hatchback   "Ace '11 - Low Poly model" by Daniel Zhabotinsky  https://sketchfab.com/3d-models/055ff8a21b8d4d279debca089e2fafcd
+Rally car   "FREE Lancia Delta HF Integrale evo 2" by TARANTULA  https://sketchfab.com/3d-models/85614131e0dc4613a948472aaa935fc7
+Dirt bike   "MOTO" by Gianmarco.Caruso1                   https://sketchfab.com/3d-models/230929231f8e44db920c9be0bc55456c
+Truck       "Military Truck 1/2 Ton" by Arion Digital     https://sketchfab.com/3d-models/5d19c751b12849eeb390d637b2b686a1
+Bus         "Laz 695" by Alt                              https://sketchfab.com/3d-models/ddfd0b9846c24a058874521e9d170bcb
+
+From BlendSwap (https://blendswap.com), licences as declared by the uploaders. Changed for this game: converted, simplified, badges and plates removed, wheels replaced, repainted, interior added.
+
+Mirage (hypercar)      "Bugatti Divo" by hayone1, CC BY            https://blendswap.com/blend/23031
+                       (its author also credits: carbon fibre by Nikola3D, car paint by jamie_B)
+Regent (luxury 4x4)    "G WAGEN" by Tshwanelo, CC BY               https://blendswap.com/blend/21811
+City Liner (city bus)  "City Bus" by hjmediastudios, CC BY         https://blendswap.com/blend/5741
+Long Haul (tractor)    "DAF XF 105 - Truck" by Kartoffelphantom, CC BY   https://blendswap.com/blend/17233
+Rancher (pickup)       "Chevrolet Pickup Truck" by Artie61, CC0    https://blendswap.com/blend/22268
+Nomad (overland 4x4)   "4x4 Overland SUV" by jermesa-studio, CC0   https://blendswap.com/blend/35003

@@ -1,65 +1,9 @@
 import { defineConfig } from 'vite';
-import { VitePWA } from 'vite-plugin-pwa';
-import fs from 'node:fs';
-import path from 'node:path';
+import { attach } from './server/ws.js';
 
-// Dev-only: lets the page save a full-resolution screenshot to ./shots
-const devShots = {
-  name: 'dev-shots',
-  apply: 'serve',
-  configureServer(server) {
-    server.middlewares.use('/__shot', (req, res) => {
-      let body = '';
-      req.on('data', (c) => (body += c));
-      req.on('end', () => {
-        const name = (new URL(req.url, 'http://x').searchParams.get('name') || 'shot').replace(/[^\w-]/g, '');
-        const dir = path.resolve('shots');
-        fs.mkdirSync(dir, { recursive: true });
-        const file = path.join(dir, name + '.jpg');
-        fs.writeFileSync(file, Buffer.from(body.split(',')[1] || '', 'base64'));
-        res.end(file);
-      });
-    });
-  },
-};
-
-// Installable app: a manifest plus a service worker that keeps the game,
-// the hero model and the baked moves on the device so it opens offline.
-const pwa = VitePWA({
-  registerType: 'autoUpdate',
-  injectRegister: 'auto',
-  includeManifestIcons: false, // the glob below already caches them
-  manifest: {
-    name: 'TOOFAN: Neon Bay',
-    short_name: 'TOOFAN',
-    description: 'An open-world storm-line swinging game in a neon city.',
-    start_url: './',
-    scope: './',
-    display: 'fullscreen',
-    orientation: 'landscape',
-    background_color: '#07060d',
-    theme_color: '#120d1f',
-    icons: [
-      { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-      { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-      { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-    ],
-  },
-  workbox: {
-    globPatterns: ['**/*.{js,css,html,wasm,gltf,bin,jpg,png,json}'],
-    // the animation viewer's preview sets are dev tools, not part of the game
-    globIgnores: ['anim/preview.*', 'anim/p2.*'],
-    maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
-    navigateFallback: 'index.html',
-  },
-});
-
+// The multiplayer rooms ride on the dev server itself: one port for everything.
+// host: true lets other laptops on the same Wi-Fi open the game.
 export default defineConfig({
-  base: './',
-  plugins: [devShots, pwa],
-  build: {
-    // main.js awaits Rapier's WASM init at the top level
-    target: 'es2022',
-    chunkSizeWarningLimit: 3000,
-  },
+  plugins: [{ name: 'rooms', configureServer: (s) => void attach(s.httpServer), configurePreviewServer: (s) => void attach(s.httpServer) }],
+  server: { host: true }, worker: { format: 'es' }, build: { target: 'es2022', chunkSizeWarningLimit: 4000 },
 });

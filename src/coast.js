@@ -1,0 +1,45 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { FALL, shoreAt } from './worldgen.js';
+import { Noise, rng } from './noise.js';
+
+// The waterfall by the lake, and what stands on the beach: coconut palms,
+// sunshades with their loungers, and boats pulled up on the sand.
+const tint = (g, c, f) => { const n = g.attributes.position.count, a = new Float32Array(n * 3), k = new THREE.Color(c), p = g.attributes.position; for (let i = 0; i < n; i++) { const s = f ? f(p.getX(i), p.getY(i), p.getZ(i)) : 1; a[i * 3] = k.r * s; a[i * 3 + 1] = k.g * s; a[i * 3 + 2] = k.b * s; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+const join = (L) => mergeGeometries(L.map((g) => { const q = g.index ? g.toNonIndexed() : g; q.deleteAttribute('uv'); q.computeVertexNormals(); return q; }));
+function palm() {
+  const L = [], H = 7.4, bend = (t) => 1.5 * t * t; for (let i = 0; i < 9; i++) { const a = i / 9, b = (i + 1) / 9, g = new THREE.CylinderGeometry(0.17 - b * 0.07, 0.185 - a * 0.07 + (i ? 0 : 0.08), H / 9 + 0.04, 8); g.rotateZ(-Math.atan2(bend(b) - bend(a), H / 9)); g.translate((bend(a) + bend(b)) / 2, ((a + b) / 2) * H, 0); L.push(tint(g, i % 2 ? 0x6b5844 : 0x7c6850)); }
+  for (let k = 0; k < 13; k++) { const yaw = k * 2.4, up = k < 5 ? 0.75 : k < 9 ? 0.3 : -0.1, n = 7, P = [], len = 3 + (k % 3) * 0.3; let x = 0, y = 0, e = up; const pt = []; for (let i = 0; i <= n; i++) { pt.push([x, y]); x += (Math.cos(e) * len) / n; y += (Math.sin(e) * len) / n; e -= 0.3; }
+    for (let i = 0; i < n; i++) { const [x0, y0] = pt[i], [x1, y1] = pt[i + 1]; for (const s of [1, -1]) for (let j = 0; j < 4; j++) { const t0 = j / 4, t1 = (j + 0.62) / 4, w = 0.72 * Math.sin(Math.PI * Math.min(0.96, (i + t0) / n + 0.12)), a = [x0 + (x1 - x0) * t0, y0 + (y1 - y0) * t0], b = [x0 + (x1 - x0) * t1, y0 + (y1 - y0) * t1]; P.push(a[0], a[1], 0, b[0], b[1], 0, b[0] + 0.28, b[1] - w * 0.45, s * w); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.rotateY(yaw); g.translate(bend(1), H, 0); tint(g, 0x4d7a2a, (X, Y) => 0.75 + 0.35 * Math.min(1, Math.max(0, Y - H + 1.2))); L.push(g); }
+  for (const [x, z] of [[0.15, 0.1], [-0.12, 0.14], [0, -0.17]]) L.push(tint(new THREE.SphereGeometry(0.13, 8, 6).translate(bend(1) + x, H - 0.16, z), 0x6d7a2c)); return join(L);
+}
+const shade = (a, b) => { const L = [tint(new THREE.CylinderGeometry(0.03, 0.03, 2.5, 8).translate(0, 1.25, 0), 0xe8e2d2)]; for (let i = 0; i < 12; i++) L.push(tint(new THREE.ConeGeometry(1.5, 0.55, 1, 1, true, (i / 12) * 6.2832, 6.2832 / 12).translate(0, 2.4, 0), i % 2 ? a : b)); for (const s of [1, -1]) { L.push(tint(new THREE.BoxGeometry(0.6, 0.07, 1.3).translate(s * 0.75, 0.32, 0.35), 0xf2ead8), tint(new THREE.BoxGeometry(0.6, 0.07, 0.75).rotateX(0.75).translate(s * 0.75, 0.56, -0.55), 0xf2ead8)); for (const [x, z] of [[-0.25, 0.9], [0.25, 0.9], [-0.25, -0.2], [0.25, -0.2]]) L.push(tint(new THREE.BoxGeometry(0.05, 0.34, 0.05).translate(s * 0.75 + x, 0.15, z), 0x8a6a45)); } return join(L); };
+function boat(c) {
+  const n = 12, P = [], I = [], S = (t) => { const w = 0.78 * Math.pow(Math.sin(Math.PI * Math.min(0.97, 0.12 + t * 0.86)), 0.6), y = 0.62 + 0.5 * (2 * t - 1) ** 4; return [[-w, y], [-w * 0.72, 0.2], [0, 0.02 + 0.25 * (2 * t - 1) ** 4], [w * 0.72, 0.2], [w, y]]; };
+  for (let i = 0; i <= n; i++) for (const [x, y] of S(i / n)) P.push(x, y, (i / n - 0.5) * 4.6); for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) { const a = i * 5 + j; I.push(a, a + 5, a + 1, a + 1, a + 5, a + 6); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setIndex(I);
+  return join([tint(g, c, (x, y) => (y > 0.5 ? 1.5 : 0.85)), ...[-1, 0.2, 1.2].map((z) => tint(new THREE.BoxGeometry(1.3, 0.05, 0.26).translate(0, 0.5, z), 0x8a6238))]);
+}
+export class Coast {
+  constructor(scene, ground, q) {
+    const nz = new Noise(ground.seed), r = rng(77), line = (x) => shoreAt(nz, x), M = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }); this.line = line; this.all = [];
+    const put = (geo, spots) => { for (const part of [0, 1, 2, 3, 4, 5]) { const L = spots.filter((s) => Math.floor((s[0] + 1500) / 500) === part); if (!L.length) continue; const m = new THREE.InstancedMesh(geo, M, L.length), o = new THREE.Object3D(); L.forEach(([x, y, z, yaw, s, tilt], i) => { o.position.set(x, y, z); o.rotation.set(0, yaw, tilt || 0); o.scale.setScalar(s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.castShadow = q.shadow > 0; m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); this.all.push(m); } };
+    const road = (x, z) => { let b = 1e9; for (const k of ['coast', 'coast2']) { const L = ground.lines[k]; for (let i = 0; i < L.length; i += 16) b = Math.min(b, Math.hypot(L[i] - x, L[i + 2] - z)); } return b; }, spot = (x, off, yaw, s, gap, tilt) => { const z = line(x) - off; return road(x, z) < gap ? null : [x, ground.height(x, z) - 0.04, z, yaw, s, tilt]; };
+    const P = []; for (let x = -1480; x < 1480; x += q.low ? 24 : 9) { const a = spot(x + r() * 15, 34 + r() * 70, r() * 6.28, 0.8 + r() * 0.45, 6); if (a && a[1] > 0.5) P.push(a); } put(palm(), P);
+    const U = [[], []], B = [[], []]; for (const c of [-60, 120, 480, 680, -260]) for (let i = -5; i <= 5; i++) { const a = spot(c + i * 8 + r() * 2, 15 + (Math.abs(i) % 2) * 7 + r() * 2, (r() - 0.5) * 0.4, 1, 6); if (a && a[1] > 0.3) U[(i + 6) % 2].push(a); } put(shade(0xd8452e, 0xf5efe0), U[0]); put(shade(0x1f6fb0, 0xf5efe0), U[1]);
+    for (let x = -700; x < 1200; x += 70) { const a = spot(x + r() * 40, 5 + r() * 5, r() * 1.2 - 0.6, 1, 6, 0.16); if (a) B[(r() * 2) | 0].push(a); } put(boat(0x1c6aa5), B[0]); put(boat(0xb8452a), B[1]);
+    // the fall: a stream on the cliff top that bends over the lip and comes down in streaks
+    const n = 46, W = 12, p = [], uv = [], I = [], curve = (t) => (t < 0.45 ? [FALL.h - 0.35, FALL.z - 52 + (t / 0.45) * 53] : (() => { const s = (t - 0.45) / 0.55, d = s * Math.sqrt((2 * (FALL.h + 0.6)) / 9.8); return [FALL.h - 0.35 - 4.9 * d * d, FALL.z + 1 + d * 2.6]; })());
+    for (let i = 0; i <= n; i++) { const t = i / n, [y, z] = curve(t), w = FALL.w * (t < 0.45 ? 0.62 : 0.62 + (t - 0.45) * 0.75); for (let j = 0; j <= W; j++) { const u = j / W - 0.5; p.push(FALL.x + u * w, y - (t < 0.45 ? 0 : Math.abs(u) * 0.5), z + (t > 0.5 ? Math.cos(u * 3) * 0.7 - 0.4 : 0)); uv.push(j / W, t < 0.45 ? t * 24 : 10.8 + Math.sqrt((t - 0.45) / 0.55) * 14 * 0.7); } } for (let i = 0; i < n; i++) for (let j = 0; j < W; j++) { const a = i * (W + 1) + j; I.push(a, a + W + 1, a + 1, a + 1, a + W + 1, a + W + 2); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2)); g.setIndex(I); this.u = { t: { value: 0 }, day: { value: 1 } };
+    this.fall = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: this.u, vertexShader: 'varying vec2 v; varying float y; void main(){ v=uv; y=position.y; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `varying vec2 v; varying float y; uniform float t,day; float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); } float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+      void main(){ float s=n(vec2(v.x*9.,v.y*.9-t*2.1))*.5+n(vec2(v.x*23.,v.y*1.9-t*3.3))*.32+n(vec2(v.x*50.,v.y*3.5-t*5.))*.2, d=smoothstep(10.2,11.2,v.y), e=smoothstep(0.,.1+.12*n(vec2(v.y*1.5-t*2.,3.)),v.x)*smoothstep(1.,.9-.12*n(vec2(v.y*1.5-t*2.,8.)),v.x); vec3 c=mix(vec3(.2,.36,.38),vec3(.95,.98,1.),mix(smoothstep(.55,.85,s),smoothstep(.22,.7,s),d)); float a=e*mix(.72,.5+.5*smoothstep(.3,.6,s),d); gl_FragColor=vec4(c*(.12+.88*day),a); #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      }`.replace(/#include/g, '\n#include') })); this.fall.renderOrder = 4; scene.add(this.fall); this.k = 0;
+  }
+  update(t, dt, cam, fx, snd, sky) {
+    const p = cam.position, d = Math.hypot(p.x - FALL.x, p.z - FALL.z - 6, (p.y - 8) * 0.6); this.u.t.value = t; this.u.day.value = Math.min(1, Math.max(0.1, 1 - (sky.night || 0))); this.fall.visible = d < 900;
+    if (d < 260) { this.k += dt * (d < 90 ? 34 : 16); while (this.k > 1) { this.k--; const s = this.u.day.value; fx.add(FALL.x + (Math.random() - 0.5) * 8, 0.4, FALL.z + 7 + Math.random() * 2, (Math.random() - 0.5) * 4, 1.5 + Math.random() * 3, 1 + Math.random() * 3, 1.6 + Math.random(), 0.9, 2.6, 1.2, 1, 0.85 * s, 0.9 * s, 0.95 * s, 0.16); } }
+    const z = p.z > 1100 ? Math.max(0, Math.abs(this.line(p.x) - p.z) - 4) : 1e3; snd.flow(1 / (1 + (d / 22) ** 2) > 0.004 ? 1 / (1 + (d / 22) ** 2) : 0, z < 300 ? 1 / (1 + (z / 35) ** 2) : 0);
+  }
+}

@@ -1,49 +1,29 @@
-# TOOFAN: Neon Bay (SwingHero)
+# KACCHA RASTA
 
-An open-world web-swinging game in a neon city, built with three.js and Rapier.
+An open off-road world to share in the browser, made with Three.js and Rapier. Three cities far apart, a jungle, deep mud, a waterfall and the sea between them. Drive, work, unlock vehicles and powers, and run a city together, up to 12 players on a server. Made for PCs and laptops.
 
 ## Run it
 
-```bash
+```
 npm install
-npm run dev        # http://localhost:5173 (also on your network for a phone)
-npm run build      # production build in dist/
-npm run preview    # serve the build, with the installable app and offline cache
-npm run icons      # redraw the app icons in public/icons
+npm run dev
 ```
 
-## Controls
+Then open the address Vite prints. The multiplayer rooms run inside the dev server.
 
-**Keyboard and mouse**
+## Host it
 
-- **W A S D** move, **mouse** look
-- **Hold left-click or Shift**: swing in the air, sprint and wall-run on the ground
-- **Space**: jump; in the air a web zip; while sprinting hold it for a charged jump
-- **C**: dive in the air; while sprinting, **slide** (Space during a slide = slide jump)
-- **Right-click or F**: zip to the marked edge
-- **E or middle-click**: web shot, **Q**: trick
-- **G**: start a mission at a beam, grab a stranded person
-- **R** respawn, **T** skip time, **Y** change weather, **Esc** pause
+The game needs a Node server that stays on, because the rooms live in its memory.
 
-**Phone and tablet**
+**Everything in one place** (Render, Railway or any Node host):
 
-- Left thumb: move stick (it appears where you touch)
-- Right thumb: drag to look
-- Buttons: SWING, JUMP, ZIP, TRICK, DIVE, and START / GRAB near a mission
+- Build: `npm install --include=dev && npm run build`
+- Start: `npm start`
 
-## Missions
+**Page on Vercel, rooms elsewhere:** set up the Node server as above, then import this repository in Vercel and add the environment variable `VITE_SERVER` with the server's address, for example `https://my-game.onrender.com`. Deploy again whenever that address changes.
 
-- **Ring Rush** (orange beam): fly through the rings before the timer runs out.
-- **Rooftop Rescue** (green beam): someone is stranded on a high roof. Land next
-  to them, grab them with **G**, and carry them to the green pad on the street.
-
-## Install as an app
-
-After `npm run build`, host `dist/` over HTTPS (or use `npm run preview` on the
-same computer). In Chrome or Edge use **Install app**; on a phone use
-**Add to Home screen**. The game then opens full screen and works offline.
+Accounts are kept in `data/accounts.json` on the server, so give it a disk that lasts. Without one, accounts are lost when the server restarts.
 
 ## Credits
 
-The hero body is based on Quaternius' Superhero model (CC0), see
-`public/models/toofan/LICENSE.txt`.
+The vehicles, weapons, houses and people are by other artists under CC BY, CC0 and MIT licences. The authors are named in the game's credits and in the `LICENSE.txt` file of each folder in `public/`.

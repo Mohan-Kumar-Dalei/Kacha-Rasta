@@ -1,0 +1,13 @@
+Houses. The first seven are licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Changed for this game: cut into separate houses, simplified, resized, textures made smaller, far-away versions added.
+
+Tin and brick houses  "Chennai Slum" by aswin.baskaran  https://sketchfab.com/3d-models/66bc17683176497894ee025972b6258d
+Shanties              "Shanty | Mansion | Wooden" by YadroGames  https://sketchfab.com/3d-models/cf93dfd6da1640f08ebe051ba280426d
+Brick house           "Small Brick House" by jimbogies  https://sketchfab.com/3d-models/c9ef0a360eff405682015c8813eee41d
+Duplex                "Duplex House" by jimbogies  https://sketchfab.com/3d-models/9bce4b9490ce43b18900e2e99e8ebe66
+Grey town house       "Japanese Residential Home 03" by Morrissey Alexander  https://sketchfab.com/3d-models/1c53f4f37fc44c32a8874464025aea48
+Villa                 "SHC MANSION 3 TEST" by denniswoo1993  https://sketchfab.com/3d-models/fcdc99cbf8644673ac57ce575b08da4d
+Mansion               "Macchiato Mansion" by Dreaming Dogg  https://sketchfab.com/3d-models/c9d13217f4cc4f098d8c221a9dbbbc27
+
+Family houses (six, in brick and in stone)  "Family House Collection" by tastyfish  https://blendswap.com/blend/21776  CC0 1.0 (public domain)
+Changed for this game: turned into the game's own form, far-away versions added.

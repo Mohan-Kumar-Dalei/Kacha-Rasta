@@ -1,0 +1,2 @@
+Body: "Superhero_Male_FullBody", Universal Base Characters by Quaternius (quaternius.com), CC0 1.0. Textures resized, unused ones blanked.
+Motion: Quaternius Universal Animation Library 1 + 2 (CC0), and the CMU Graphics Lab motion capture database (mocap.cs.cmu.edu, free to use; created with funding from NSF EIA-0196217), retargeted.
