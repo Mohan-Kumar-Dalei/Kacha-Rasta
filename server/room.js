@@ -3,10 +3,11 @@
 // dev server, the production server, and inside the browser when playing alone.
 
 import { NEED } from '../src/specs.js';
+import { LUX } from '../src/lux.js';
 import { World } from './world.js';
 
 export const MAX = 12, STATE = 44, TICK = 50;
-const VEH = ['suv', 'car', 'hatch', 'bike', 'truck', 'bus', 'rancher', 'nomad', 'regent', 'hyper', 'metro', 'hauler'];
+const VEH = ['suv', 'car', 'hatch', 'bike', 'truck', 'bus', 'rancher', 'nomad', 'regent', 'hyper', 'metro', 'hauler', ...LUX];
 const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, n);
 const int = (v, a, b) => Math.min(b, Math.max(a, Math.floor(Number(v)) || 0));
 

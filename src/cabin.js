@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Kit, canvasTex } from './kit.js';
+import { LUX, luxBody } from './lux.js';
 
 // The inside of the 4x4: dashboard, dials that work, a steering wheel that
 // turns, seats, doors and roof lining. Right-hand drive (driver at -x).
@@ -17,6 +18,8 @@ export const HELM = {
 };
 // how far below and ahead of the hips the driver's feet rest
 const FLOOR = { hatch: [-0.17, 0.74], car: [-0.1, 0.78], hyper: [-0.04, 0.8], suv: [-0.3, 0.66], regent: [-0.28, 0.68], rancher: [-0.28, 0.68], nomad: [-0.28, 0.66], truck: [-0.36, 0.58], bus: [-0.42, 0.5], metro: [-0.42, 0.5], hauler: [-0.4, 0.52] };
+const DASH = { rancher: [0.78, 1.2, 1.06], regent: [0.7, 1.2, 0.54], hyper: [0.72, 0.76, 0.62], metro: [1.1, 1.62, 5.62], hauler: [1.05, 2.1, 2.52] };
+for (const id of LUX) { const B = luxBody(id); EYE[id] = B.eye; HELM[id] = B.helm; FLOOR[id] = B.floor; if (B.dash) DASH[id] = B.dash; }
 export const LEGS = (id) => FLOOR[id];
 // takes the wheel out of a scanned body, so that it can turn by itself
 export function splitHelm(g, h) {
@@ -61,9 +64,8 @@ export function cluster(id, mat) {
 }
 
 // a plain dashboard for models that came without one: half width, top, how far ahead
-const DASH = { rancher: [0.78, 1.2, 1.06], regent: [0.7, 1.2, 0.54], hyper: [0.72, 0.76, 0.62], metro: [1.1, 1.62, 5.62], hauler: [1.05, 2.1, 2.52] };
 function dash(id, mat) {
-  const [w, y, z] = DASH[id], H = HELM[id], x = H.c[0], G = new THREE.Group(), K = new Kit(), d = dials(0.28), lux = id === 'regent' || id === 'hyper', c = lux ? LEA2 : D;
+  const [w, y, z] = DASH[id], H = HELM[id], x = H.c[0], G = new THREE.Group(), K = new Kit(), d = dials(0.28), lux = id === 'regent' || id === 'hyper' || LUX.includes(id), c = lux ? LEA2 : D;
   K.box('cloth', w * 2, 0.06, 0.34, 0, y, z + 0.06, D, 0.028, 0.06); K.box('cloth', w * 2, 0.2, 0.2, 0, y - 0.12, z + 0.06, c, 0.05); K.box('trim', w * 2 - 0.1, 0.02, 0.02, 0, y - 0.05, z - 0.045, lux ? 0xc9a24e : SIL, 0.006); K.box('cloth', w * 2, 0.34, 0.06, 0, y - 0.32, z + 0.14, D, 0.02);
   K.box('trim', 0.32, 0.17, 0.14, x, y + 0.08, z + 0.04, D, 0.03); K.box('trim', 0.32, 0.016, 0.16, x, y + 0.16, z - 0.01, D, 0.007); // hood over the dials
   K.box('trim', 0.28, 0.17, 0.04, 0, y + 0.02, z - 0.05, 0x0b0c0d, 0.012, 0.12); K.box('trim', 0.25, 0.14, 0.004, 0, y + 0.02, z - 0.073, 0x1d3f52, 0.002, 0.12); for (const s of [-1, 1]) vent(K, s * 0.21, y - 0.1, z - 0.05, 0.1, 0.06); vent(K, x + 0.27 * Math.sign(x), y - 0.04, z - 0.05, 0.1, 0.06); vent(K, -x * 1.4, y - 0.04, z - 0.05, 0.12, 0.06);

@@ -14,9 +14,10 @@ export function wheel(r, w, o = {}) {
       const a = ((i + (j % 2) * 0.5) / n) * Math.PI * 2, x = bl === 1 ? 0 : lerp(-h * 0.76, h * 0.76, j / (bl - 1)), edge = j === 0 || j === bl - 1;
       K.push(cx + x, Math.cos(a) * (t + knob * 0.35), Math.sin(a) * (t + knob * 0.35), a, 0, 0); K.add('rubber', new THREE.BoxGeometry((tw / bl) * (edge ? 0.82 : 0.7), knob * 1.5, pitch * 0.6), 0x202021); K.pop();
     }
-    lathe([[h * 0.8, R + 0.012], [h * 0.86, R - 0.004], [h * 0.62, R - 0.02], [-h * 0.6, R - 0.03], [-h * 0.8, R + 0.01]].map(([x, q]) => [x + cx, q]), 'metal', rimC);
+    if (!o.bare) lathe([[h * 0.8, R + 0.012], [h * 0.86, R - 0.004], [h * 0.62, R - 0.02], [-h * 0.6, R - 0.03], [-h * 0.8, R + 0.01]].map(([x, q]) => [x + cx, q]), 'metal', rimC);
   };
   if (dual) { one(w * 0.26, w * 0.46); one(-w * 0.26, w * 0.46); } else one(0, w);
+  if (o.bare) return K; // only the tyre
   const f = w * 0.18;
   if (style === 'wire') {
     K.cyl('metal', 0.035, 0.035, w * 1.3, 0, 0, 0, 0x777b7e, 12, 0, 0, Math.PI / 2);

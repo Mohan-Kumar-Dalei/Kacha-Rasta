@@ -20,6 +20,7 @@ class G:
             q=s.j['nodes'][i];W=M@L(q);nm=q.get('name',pn)
             if 'mesh' in q:
                 for p in s.j['meshes'][q['mesh']]['primitives']:
+                    if p.get('mode',4)!=4:continue
                     A=p['attributes'];P=s.acc(A['POSITION']).astype(float)@W[:3,:3].T+W[:3,3];Ni=np.linalg.pinv(W[:3,:3])
                     N=s.acc(A['NORMAL']).astype(float)@Ni if 'NORMAL' in A else None
                     if N is not None:N/=np.maximum(np.linalg.norm(N,axis=1,keepdims=True),1e-9)

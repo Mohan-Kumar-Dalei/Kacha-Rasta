@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { SPECS, PAINTS } from './specs.js';
 import { Kit, canvasTex } from './kit.js';
 import { wheel, Rig } from './wheels.js';
+import { LUX, luxBody } from './lux.js';
 import { driver, rider, looks, charLook } from './people.js';
 import { cabin, cluster, GRIPS, LEGS, HELM, splitHelm, helmOn } from './cabin.js';
 
@@ -28,6 +29,9 @@ Object.assign(V, {
   metro: { paint: '1.', hollow: 1, base: 0, coat: 0.6, rough: 0.35, wheel: { ...V.bus.wheel, hubC: 0x8f9498 }, rear: { ...V.bus.rear, hubC: 0x8f9498 }, live: { ...V.bus.live }, hip: [0.7, 1.4, 4.85], head: [[0.9, 0.86, 0.09]], tail: [[1.0, 1.0, 0.06]], plates: [[0, 0.7, 1], [0, 0.8, -1]] },
   hauler: { hollow: 1, paint: 'smoothstep(.12,.3,hi)*smoothstep(.1,.25,st)', base: 0.3, coat: 0.7, rough: 0.35, wheel: { ...V.truck.wheel, rimC: 0xc9cdcf, knob: 0.014, rim: 0.58 }, rear: { ...V.bus.rear, rimC: 0xc9cdcf, hubC: 0x55595c }, live: { ...V.truck.live }, hip: [0.62, 1.8, 1.75], head: [[0.95, 0.78, 0.09]], tail: [[0.85, 0.85, 0.05]], plates: [[0, 0.62, 1], [0, 0.75, -1]] },
 });
+for (const id of LUX) V[id] = { wheel: V[id]?.wheel, ...luxBody(id, { in: 0.32, y: 0.26, top: 0.66, tx: 0.5 }).v };
+V.suv.live = { tube: 0.05, diff: 0.135, dx: 0.12, coil: [0.33, 0.86], coilR: 0.07, wire: 0.013, colour: YEL, arm: 0.8, armY: 0.52 }; // solid axles on coil springs, with links you can see working
+export const seatOf = (id) => V[id].hip, bodyOf = (id) => T[id];
 V.cycle = { wheel: { rim: 0.9, style: 'wire', rimC: 0xb9bdc0, knob: 0.002, rows: 2, pitch: 0.06 }, hip: [0, 0.98, -0.24], head: [], tail: [] };
 // an ordinary roadster bicycle: frame, bars, saddle, carrier, guards and cranks
 function bicycle() {
@@ -42,18 +46,21 @@ const T = {};
 // tyres, coarser at every stage. Only those built for mud wear them from the start.
 const MUD = ['truck', 'bike', 'cycle'], shod = (id, d, n = 0) => (!d || MUD.includes(id) ? d : n ? { ...d, knob: Math.max(d.knob, 0.015 + 0.005 * n), rows: 4, pitch: Math.max(d.pitch || 0, 0.095) } : { ...d, knob: Math.min(d.knob, 0.006), rows: 5, pitch: 0.055 });
 
-export async function loadCars(aniso = 4, base = '/cars/') {
-  const tl = new THREE.TextureLoader(), tex = async (u, srgb) => { const t = await tl.loadAsync(base + u); t.flipY = false; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
-  await Promise.all(Object.keys(V).filter((id) => id !== 'cycle').map(async (id) => {
-    const [buf, map, normalMap, orm] = await Promise.all([fetch(`${base}${id}.bin`).then((r) => r.arrayBuffer()), tex(id + '_c.webp', true), tex(id + '_n.webp'), tex(id + '_m.webp')]);
+// The road cars are fetched when somebody first picks one: have(id), then await fetchCar(id).
+let sharp = 4, root = '/cars/'; const got = {};
+export const have = (id) => !!T[id];
+export const fetchCar = (id) => (got[id] ||= load(id).catch((e) => { delete got[id]; throw e; }));
+export async function loadCars(aniso = 4, base = '/cars/', also = []) { sharp = aniso; root = base; await Promise.all(Object.keys(V).filter((id) => id !== 'cycle' && (!V[id].lux || id === 'suv' || also.includes(id))).map(fetchCar)); }
+async function load(id) {
+  const tl = new THREE.TextureLoader(), tex = async (u, srgb) => { const t = await tl.loadAsync(root + u); t.flipY = false; t.anisotropy = sharp; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+    const [buf, map, normalMap, orm] = await Promise.all([fetch(`${root}${id}.bin`).then((r) => r.arrayBuffer()), tex(id + '_c.webp', true), tex(id + '_n.webp'), tex(id + '_m.webp')]);
     const n = new DataView(buf).getUint32(0, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)).trim()), o = 4 + n, lods = J.lods.map((L) => Object.fromEntries(Object.entries(L).map(([k, p]) => {
       const g = new THREE.BufferGeometry(), q = new Float32Array(p.v * 3), s = new Int16Array(buf, o + p.p, p.v * 4); for (let i = 0; i < p.v; i++) for (let c = 0; c < 3; c++) q[i * 3 + c] = s[i * 4 + c] * J.k;
       g.setAttribute('position', new THREE.BufferAttribute(q, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(buf, o + p.n, p.v * 4), 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(buf, o + p.u, p.v * 2), 2, true)); g.setAttribute('aCol', new THREE.BufferAttribute(new Uint8Array(buf, o + p.c, p.v * 4), 4, true)); g.setIndex(new THREE.BufferAttribute(p.v > 65535 ? new Uint32Array(buf, o + p.x, p.i) : new Uint16Array(buf, o + p.x, p.i), 1)); g.computeBoundingSphere(); g.computeBoundingBox(); return [k, g];
     })));
-    if (HELM[id] && id !== 'suv' && !HELM[id].own) lods[0].helm = splitHelm(lods[0].body, HELM[id]);
+    if (HELM[id] && !HELM[id].own) lods[0].helm = splitHelm(lods[0].body, HELM[id]);
     const probe = new THREE.Group(), mm = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }); for (const k in lods[1]) probe.add(new THREE.Mesh(lods[1][k], mm)); probe.updateMatrixWorld(true); const ray = new THREE.Raycaster(), hit = (a, d) => { ray.set(new THREE.Vector3(...a), new THREE.Vector3(...d)); return ray.intersectObject(probe, true)[0]?.point; }, S = SPECS[id];
     T[id] = { lods, map, normalMap, orm, top: (x, z) => hit([x, 9, z], [0, -1, 0])?.y ?? S.size[1], side: (s, y, z) => hit([s * 9, y, z], [-s, 0, 0])?.x ?? (s * S.size[0]) / 2, nose: (x, y, d = 1) => hit([x, y, d * 12], [0, 0, -d])?.z ?? (d * S.size[2]) / 2 };
-  }));
 }
 
 // dust low down, mud thrown up from the wheels; shared by every part of a vehicle.
@@ -98,7 +105,7 @@ function roofLoad(K, t, S, mods) {
 // What is bolted on. mods: see UPGRADES in specs.js
 function fitParts(K, t, S, id, mods) {
   const big = S.mass > 5000, L = S.size[2];
-  if (mods.light && id !== 'bike') { const z = { truck: 1.25, bus: 3.6, suv: 0.1, hatch: 0.2, car: 0.15, rancher: 0.7, nomad: 0.5, regent: 0.2, hyper: 0.1, metro: 5, hauler: 2.4 }[id], y = t.top(0, z), w = S.size[0] * 0.6; K.box('trim', w, 0.09, 0.1, 0, y + 0.1, z, BLK, 0.02); for (let i = 0; i < 8; i++) K.box('bulb', w / 9, 0.06, 0.02, ((i + 0.5) / 8 - 0.5) * w * 0.96, y + 0.1, z + 0.055, 0xffffff, 0.008); for (const s of [-1, 1]) K.box('trim', 0.04, 0.1, 0.05, s * w * 0.45, y + 0.04, z, BLK, 0); }
+  if (mods.light && id !== 'bike') { const z = { truck: 1.25, bus: 3.6, suv: 0.1, hatch: 0.2, car: 0.15, rancher: 0.7, nomad: 0.5, regent: 0.2, hyper: 0.1, metro: 5, hauler: 2.4 }[id] ?? V[id].hip[2] + 0.1, y = t.top(0, z), w = S.size[0] * 0.6; K.box('trim', w, 0.09, 0.1, 0, y + 0.1, z, BLK, 0.02); for (let i = 0; i < 8; i++) K.box('bulb', w / 9, 0.06, 0.02, ((i + 0.5) / 8 - 0.5) * w * 0.96, y + 0.1, z + 0.055, 0xffffff, 0.008); for (const s of [-1, 1]) K.box('trim', 0.04, 0.1, 0.05, s * w * 0.45, y + 0.04, z, BLK, 0); }
   if (mods.armour && id !== 'bike') {
     const ty = S.like || id, y = { truck: 1.2, bus: 0.9, suv: 0.95, hatch: 0.62, car: 0.6 }[ty], z = t.nose(0, y) + 0.1, w = S.size[0] * 0.4, h = big ? 0.38 : 0.24; for (const s of [-1, 1]) { K.pipe('metal', [[s * w, y - h, z - 0.12], [s * w, y, z + 0.02], [s * w * 0.8, y + h, z]], 0.032, BLK, false, 8); K.bar('metal', [s * w * 0.35, y - h * 0.6, z + 0.02], [s * w * 0.35, y + h, z], 0.026, BLK, 8); } for (const q of [-0.6, 0.1, 1]) K.bar('metal', [-w * (q > 0.5 ? 0.8 : 1), y + h * q, z + 0.02], [w * (q > 0.5 ? 0.8 : 1), y + h * q, z + 0.02], 0.032, BLK, 8);
     if (mods.armour > 1) for (const s of [-1, 1]) { const py = { truck: 1.75, bus: 1.15, suv: 0.95, hatch: 0.7, car: 0.6 }[ty], n = big ? 4 : 2, l = L * (big ? 0.45 : 0.28), zc = id === 'truck' ? -1.3 : -0.05; for (let i = 0; i < n; i++) { const pz = zc + ((i + 0.5) / n - 0.5) * l, x = t.side(s, py, pz); K.box('metal', 0.03, big ? 0.5 : 0.36, (l / n) * 0.94, x + s * 0.03, py, pz, 0x4a4e50, 0.008); for (const a of [-1, 1]) for (const b of [-1, 1]) K.cyl('metal', 0.016, 0.016, 0.02, x + s * 0.05, py + a * (big ? 0.2 : 0.14), pz + b * (l / n) * 0.4, 0x8d9092, 6, 0, 0, Math.PI / 2); } }
@@ -109,34 +116,40 @@ function helmet(K) { K.ball('coat', 0.145, 0, 0.12, 0.02, 0xffffff, 0.98, 1.14, 
 // id, paint index, the name on the plate, and o.mods (what has been fitted)
 export function buildVehicle(id, colour = 0, name = 'KR 07', o = {}) {
   const S = SPECS[id], t = T[id], v = V[id], dirt = { value: new THREE.Vector2(0.1, 0) }, mods = o.mods || {}, H = S.size[1], G = new THREE.Group(), own = [], col = { value: new THREE.Color(PAINTS[colour] ?? PAINTS[0]) }, fine = o.fine !== false, near = fine || o.mine, seed = name.length * 7 + colour;
-  const skin = soil(new (fine ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial)({ map: t.map, normalMap: t.normalMap, roughnessMap: t.orm, metalnessMap: t.orm, roughness: 1, metalness: 1, envMapIntensity: 1, side: THREE.DoubleSide, ...(fine ? { clearcoat: v.coat, clearcoatRoughness: 0.08 } : {}) }), dirt, H, { ...v, col }, 'skin' + id);
+  const skin = soil(new (fine ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial)({ map: t.map, normalMap: t.normalMap, roughnessMap: t.orm, metalnessMap: t.orm, roughness: 1, metalness: 1, envMapIntensity: 1, side: THREE.DoubleSide, ...(fine ? { clearcoat: v.coat, clearcoatRoughness: 0.08 } : {}) }), dirt, H, { ...v, col }, 'skin' + (v.lux ? 'lux' : id));
   const glass = soil(new THREE.MeshStandardMaterial({ roughness: 0.04, metalness: 0, envMapIntensity: 1.5, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }), dirt, H, null, 'glass');
   const std = (p) => soil(new THREE.MeshStandardMaterial({ vertexColors: true, ...p }), dirt, H, null, 'p'), mat = { trim: std({ roughness: 0.78 }), coat: std({ roughness: 0.36 }), cloth: std({ roughness: 0.95 }), metal: std({ roughness: 0.38, metalness: 0.7 }), rubber: std({ roughness: 0.93 }), glass: std({ roughness: 0.05, metalness: 0.3 }), bulb: new THREE.MeshStandardMaterial({ color: 0xfff4da, roughness: 0.3, emissive: 0xfff0cf, emissiveIntensity: 0 }) };
   const ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); own.push(skin, glass, ghost, ...Object.values(mat));
   const shell = new THREE.Group(), keep = (m) => { m.userData.shared = true; return m; }; G.add(shell);
   // near, middle and far versions of the body; a lighter one throws the shadow
   let helm = null; const lod = (k, at) => {
-    const L = new THREE.LOD(); (fine ? [[0, 0], [1, 20], [2, 60]] : near ? [[0, 0], [1, 4.5], [2, 40]] : [[1, 0], [2, 40]]).forEach(([n, d]) => { const q = new THREE.Group(), m = keep(new THREE.Mesh(t.lods[n][k], skin)); m.receiveShadow = true; q.add(m); if (k === 'body' && t.lods[n].glass) { const w = keep(new THREE.Mesh(t.lods[n].glass, glass)); w.renderOrder = 2; q.add(w); } if (k === 'body' && t.lods[n].helm) { const w = helmOn(HELM[id], keep(new THREE.Mesh(t.lods[n].helm, skin))); helm = w.userData.spin; const C = new Kit(), o = HELM[id].out; if (o) { C.cyl('trim', 0.034, 0.045, o + 0.12, 0, 0, (o + 0.12) / 2 - o + 0.015, 0x1b1c1e, 18, Math.PI / 2); w.add(C.build(mat, false)); } q.add(w); } L.addLevel(q, d); });
+    const L = new THREE.LOD(); (fine ? [[0, 0], [1, 20], [2, 60]] : near ? [[0, 0], [1, 4.5], [2, 40]] : [[1, 0], [2, 40]]).forEach(([n, d]) => { const q = new THREE.Group(), m = keep(new THREE.Mesh(t.lods[n][k], skin)); m.receiveShadow = true; q.add(m); if (k === 'body' && t.lods[n].glass) { const w = keep(new THREE.Mesh(t.lods[n].glass, glass)); w.renderOrder = 2; q.add(w); } if (k === 'body' && t.lods[n].helm) { const w = helmOn(HELM[id], keep(new THREE.Mesh(t.lods[n].helm, skin))); helm = w.userData.spin; const C = new Kit(), o = HELM[id].out; if (HELM[id].cap) { C.ball('trim', 0.052, 0, 0, -0.012, 0x1b1c1e, 1, 1, 0.42, 18); w.userData.spin.add(C.build(mat, false)); } if (o) { C.cyl('trim', 0.034, 0.045, o + 0.12, 0, 0, (o + 0.12) / 2 - o + 0.015, 0x1b1c1e, 18, Math.PI / 2); w.add(C.build(mat, false)); } q.add(w); } L.addLevel(q, d); });
     at.add(L); const c = keep(new THREE.Mesh(t.lods[fine ? 1 : 2][k], ghost)); c.castShadow = true; at.add(c);
   };
   lod('body', shell); let fork, nose; if (t.lods[0].fork) { const y = 1.15, z = 0.45, tilt = new THREE.Group(), back = new THREE.Group(); nose = new THREE.Group(); fork = new THREE.Group(); tilt.position.set(0, y, z); tilt.rotation.x = -0.44; shell.add(tilt); tilt.add(fork); fork.add(back); back.rotation.x = 0.44; nose.position.set(0, -y, -z); back.add(nose); lod('fork', nose); }
 
-  const K = new Kit(); fitParts(K, t, S, id, mods); if (id === 'suv') roofLoad(K, t, S, mods); if (Object.keys(K.s).length) shell.add(K.build(mat));
+  const K = new Kit(); fitParts(K, t, S, id, mods); if (Object.keys(K.s).length) shell.add(K.build(mat));
   const crew = new THREE.Group(); let hat = null; shell.add(crew);
   if (id === 'bike') { const d = rider(o.who === undefined ? looks(1, seed) : charLook(o.who, o.pw), [0.36, 0.2, 0.5], [0.2, -0.6, 0.06]); if (d) { d.position.fromArray(v.hip); const h = new Kit(); helmet(h); const hm = h.build(mat); hm.position.copy(d.userData.head); hm.scale.setScalar(0.92); hm.quaternion.copy(d.userData.headQ); d.add(hm); hat = hm; crew.add(d); } }
   else if (v.hip) { const d = driver(o.who === undefined ? looks(1, seed) : charLook(o.who, o.pw), GRIPS(id, v.hip, 0.96), LEGS(id, v.hip)); if (d) { d.position.fromArray(v.hip); d.scale.setScalar(0.96); crew.add(d); } }
 
-  let cab = null; if (id === 'suv' && near) { const P = (p) => new THREE.MeshStandardMaterial({ vertexColors: true, ...p }), im = { trim: P({ roughness: 0.78 }), cloth: P({ roughness: 0.95 }), metal: P({ roughness: 0.38, metalness: 0.7 }), rubber: P({ roughness: 0.93 }), mirror: P({ color: 0xdfe4e8, roughness: 0.03, metalness: 1 }), bulbin: P({ roughness: 0.5 }) }; own.push(...Object.values(im)); cab = cabin(im); /* no mud inside */ const L = new THREE.LOD(); L.addLevel(cab.group, 0); L.addLevel(new THREE.Group(), fine ? 22 : 4.5); shell.add(L); own.push(...cab.own); } else if (near && (cab = cluster(id, mat, near))) { const L = new THREE.LOD(); L.addLevel(cab.group, 0); L.addLevel(new THREE.Group(), fine ? 15 : 4.5); shell.add(L); own.push(...cab.own); }
+  let cab = null; if (id === 'suv' && near && !v.lux) { const P = (p) => new THREE.MeshStandardMaterial({ vertexColors: true, ...p }), im = { trim: P({ roughness: 0.78 }), cloth: P({ roughness: 0.95 }), metal: P({ roughness: 0.38, metalness: 0.7 }), rubber: P({ roughness: 0.93 }), mirror: P({ color: 0xdfe4e8, roughness: 0.03, metalness: 1 }), bulbin: P({ roughness: 0.5 }) }; own.push(...Object.values(im)); cab = cabin(im); /* no mud inside */ const L = new THREE.LOD(); L.addLevel(cab.group, 0); L.addLevel(new THREE.Group(), fine ? 22 : 4.5); shell.add(L); own.push(...cab.own); } else if (near && (cab = cluster(id, mat, near))) { const L = new THREE.LOD(); L.addLevel(cab.group, 0); L.addLevel(new THREE.Group(), fine ? 15 : 4.5); shell.add(L); own.push(...cab.own); }
   // plates and lamps
   const plate = plateTex(name), pm = new THREE.MeshStandardMaterial({ map: plate, roughness: 0.5 }); own.push(plate, pm);
-  for (const [x, y, d] of v.plates) { const w = S.mass > 5000 ? 0.52 : id === 'bike' ? 0.2 : 0.42, p = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), pm); p.position.set(x, y, Math.max(...[-1, 0, 1].map((s) => d * t.nose(x + s * w * 0.4, y, d))) * d + d * 0.015); if (d < 0) p.rotation.y = Math.PI; (nose || shell).add(p); }
+  // a plate needs a flat place: look a little up and down for one, or leave it off
+  const seat = (x, y, d, w) => { const z = (q) => [-0.45, -0.2, 0, 0.2, 0.45].flatMap((s) => [-0.045, 0.045].map((h) => d * t.nose(x + s * w, q + h, d))); if (!v.lux) return y; for (const o of [0, 0.04, -0.04, 0.08, -0.08, 0.12, 0.16, -0.12, 0.2]) { const Z = z(y + o); if (Math.max(...Z) - Math.min(...Z) < 0.07 && Math.max(...Z) < 11) return y + o; } return null; };
+  for (const [x, y0, d] of v.plates) { const w = S.mass > 5000 ? 0.52 : id === 'bike' ? 0.2 : 0.42, y = seat(x, y0, d, w); if (y === null) continue; const p = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), pm); p.position.set(x, y, Math.max(...[-1.1, -0.5, 0, 0.5, 1.1].flatMap((s) => (v.lux ? [-0.05, -0.02, 0, 0.02, 0.05] : [0]).map((h) => d * t.nose(x + s * w * (v.lux ? 0.45 : 0.4), y + h, d)))) * d + d * 0.015); if (d < 0) p.rotation.y = Math.PI; (nose || shell).add(p); }
   const glowM = (c) => { const q = new THREE.MeshBasicMaterial({ map: glowTex(), color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: false, side: THREE.DoubleSide }); own.push(q); return q; }, hm = glowM(0xfff1cf), tm = glowM(0xff2a12), lamps = new THREE.Group(); shell.add(lamps); lamps.visible = false;
   for (const [list, q, k, d] of [[v.head, hm, 5, 1], [v.tail, tm, 4, -1]]) for (const [x, y, r] of list) for (const s of x ? [1, -1] : [1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(r * k, r * k), q); p.position.set(s * x, y, t.nose(s * x, y, d) + d * 0.05); p.renderOrder = 3; lamps.add(p); }
 
   // wheels, then the suspension you can watch working
   const lift = o.lift || 0, big = o.big || 1, hubs = [], wheels = [], rigs = new THREE.Group(), rig = new Rig(rigs, mat), L = v.live; G.add(rigs); shell.position.y = lift;
-  const geo = (a, d) => { const k = wheel(a.r, a.w, d); return Object.keys(k.s).map((s) => [s, k.geo(s)]); }, sets = []; S.axles.forEach((a, i) => sets.push(i && !v.rear && a.w === S.axles[0].w ? sets[0] : i > 1 ? sets[1] : geo(a, shod(id, (i && v.rear) || v.wheel, mods.tyres))));
-  S.axles.forEach((a, ai) => (a.track ? [1, -1] : [0]).forEach((s) => { const piv = new THREE.Group(), spin = new THREE.Group(); for (const [k, g] of sets[ai]) { const m = new THREE.Mesh(g, mat[k]); m.castShadow = true; m.receiveShadow = k !== 'rubber'; if (s < 0) m.rotation.y = Math.PI; spin.add(m); } spin.scale.setScalar(big); piv.add(spin); G.add(piv); piv.position.set((s * a.track) / 2, a.r * big, a.z); hubs.push(piv.position); wheels.push({ piv, spin, a, s, y0: a.r * big - a.travel * a.sag }); }));
+  const road = v.lux && ((ai) => { // the car's own rims, on its own tyres or on the garage's off-road ones
+    const L = new THREE.LOD(), e = ai ? 'r' : '', a = S.axles[ai], part = (n, k) => t.lods[n][k + e] || t.lods[n][k]; (fine ? [[0, 0], [1, 9], [2, 34]] : near ? [[1, 0], [2, 16]] : [[1, 0], [2, 12]]).forEach(([n, d]) => { const q = new THREE.Group(); for (const k of mods.tyres ? ['rim'] : ['rim', 'tyre']) if (part(n, k)) { const m = keep(new THREE.Mesh(part(n, k), skin)); m.castShadow = k === 'tyre'; m.receiveShadow = true; q.add(m); } L.addLevel(q, d); });
+    if (mods.tyres) { const in0 = part(0, 'rim')?.boundingBox.max.y || a.r * 0.7, K = wheel(a.r + 0.03, a.w + 0.02, { rim: Math.min(0.86, (in0 + 0.004) / (a.r + 0.03)), bare: 1, knob: 0.014 + 0.005 * mods.tyres, rows: 4, pitch: 0.095 }); for (const k in K.s) { const m = new THREE.Mesh(K.geo(k), mat[k]); m.castShadow = true; L.add(m); } } return L;
+  });
+  const geo = (a, d) => { const k = wheel(a.r, a.w, d); return Object.keys(k.s).map((s) => [s, k.geo(s)]); }, sets = []; if (!road) S.axles.forEach((a, i) => sets.push(i && !v.rear && a.w === S.axles[0].w ? sets[0] : i > 1 ? sets[1] : geo(a, shod(id, (i && v.rear) || v.wheel, mods.tyres))));
+  S.axles.forEach((a, ai) => (a.track ? [1, -1] : [0]).forEach((s) => { const piv = new THREE.Group(), spin = new THREE.Group(); if (road) { const w = road(ai); if (s < 0) w.rotation.y = Math.PI; spin.add(w); } else for (const [k, g] of sets[ai]) { const m = new THREE.Mesh(g, mat[k]); m.castShadow = true; m.receiveShadow = k !== 'rubber'; if (s < 0) m.rotation.y = Math.PI; spin.add(m); } spin.scale.setScalar(big); piv.add(spin); G.add(piv); piv.position.set((s * a.track) / 2, a.r * big, a.z); hubs.push(piv.position); wheels.push({ piv, spin, a, s, y0: a.r * big - a.travel * a.sag }); }));
   let i = 0; const W = (w, x, y, z) => ({ w, p: [x, y, z] }), O = (x, y, z) => ({ w: -1, p: [x, y + lift, z] });
   for (const a of S.axles) {
     if (!a.track) { i++; continue; } const l = i, r = i + 1, x = a.track / 2; i += 2;
@@ -147,7 +160,10 @@ export function buildVehicle(id, colour = 0, name = 'KR 07', o = {}) {
         else { const t0 = L.tube, leaf = () => unit((k) => { for (let n = 0; n < 4; n++) k.add('a', new THREE.BoxGeometry(0.1, 1 - n * 0.2, 0.018).translate(0, -n * 0.1, -n * 0.022)); }); for (const d of [1, -1]) rig.link('metal', leaf(), 0x46494c, W(w, -s * L.in, -t0 - 0.03, d * 0.05), O(s * (x - L.in), L.leafY, a.z + d * (S.axles.length > 2 && a.z < 0 ? 0.6 : L.leaf)), { shadow: true }); rig.shock(O(s * (x - L.in - 0.12), L.leafY + 0.22, a.z + 0.24), W(w, -s * (L.in + 0.1), 0, 0.12), 0.045, YEL); }
       }
       rig.rod(W(l, -x, 0.04, a.z > 0 ? -L.diff : L.diff), O(0, L.leafY || 0.66, a.z > 0 ? a.z - 0.9 : a.z + 0.9), L.tube * 0.5, STEEL, 'metal');
-    } else { const q = v.arms; for (const [w, s] of [[l, 1], [r, -1]]) { for (const d of [0.2, -0.2]) rig.rod(O(s * q.in, q.y, a.z + d), W(w, -s * 0.13, -0.09, 0), 0.02, 0x2b2d30, 'metal'); rig.rod(O(s * 0.2, q.y + 0.04, a.z), W(w, -s * 0.08, 0, 0), 0.018, STEEL, 'metal'); rig.coil(W(w, -s * 0.15, 0.13, 0), O(s * q.tx, q.top, a.z - 0.02), 0.058, 0.0085, YEL); rig.shock(O(s * q.tx, q.top, a.z - 0.02), W(w, -s * 0.13, -0.04, 0), 0.027, RED); } }
+    } else { const q = v.arms, dy = a.r * 0.96, b = a.z > 0 ? -1 : 1, bx = x - 0.3; // the final drive, its shafts and the anti-roll bar
+      rig.rod(O(-0.1, dy, a.z), O(0.1, dy, a.z), 0.095, 0x2a2c2f, 'metal'); rig.rod(O(0, dy, a.z + b * 0.2), O(0, dy, a.z), 0.06, 0x2a2c2f, 'metal'); if (a.z > 0) rig.rod(O(0, dy + 0.02, a.z - 0.2), O(0, dy + 0.02, S.axles[S.axles.length - 1].z + 0.2), 0.034, STEEL, 'metal'); rig.rod(O(-bx, dy + 0.03, a.z + b * 0.3), O(bx, dy + 0.03, a.z + b * 0.3), 0.013, YEL, 'metal');
+      for (const [w, s] of [[l, 1], [r, -1]]) { rig.rod(O(s * 0.1, dy, a.z), W(w, -s * 0.06, 0, 0), 0.019, STEEL, 'metal'); rig.rod(O(s * bx, dy + 0.03, a.z + b * 0.3), W(w, -s * 0.16, -0.05, b * 0.05), 0.013, YEL, 'metal'); }
+      for (const [w, s] of [[l, 1], [r, -1]]) { for (const d of [0.2, -0.2]) rig.rod(O(s * q.in, q.y, a.z + d), W(w, -s * 0.13, -0.09, 0), 0.02, 0x2b2d30, 'metal'); rig.rod(O(s * 0.2, q.y + 0.04, a.z), W(w, -s * 0.08, 0, 0), 0.018, STEEL, 'metal'); rig.coil(W(w, -s * 0.15, 0.13, 0), O(s * q.tx, q.top, a.z - 0.02), 0.058, 0.0085, YEL); rig.shock(O(s * q.tx, q.top, a.z - 0.02), W(w, -s * 0.13, -0.04, 0), 0.027, RED); } }
   }
   // c: spring compression per wheel, ang: spin per wheel, steer: road-wheel angle
   const update = (c, ang, steer) => {

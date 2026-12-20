@@ -13,21 +13,24 @@
 <div id="load" class="full"><canvas></canvas><div class="hub"><em id="lpc">0</em><small>%</small></div><h1>KACCHA RASTA</h1><span id="ltext">Shaping the land</span><p></p></div>
 
 <section id="menu" class="full" hidden>
-  <header><h1>KACCHA RASTA</h1><p>One open world: three cities far apart, and a jungle in between. Drive, work and rule it with friends.</p></header>
-  <nav id="vehs" aria-label="Choose a vehicle"></nav>
-  <div id="spec"></div>
-  <form id="go" autocomplete="off">
-    <label>Name<input id="name" maxlength="14" placeholder="Driver"></label>
+  <header><h1>KACCHA RASTA</h1></header>
+  <nav id="tabs"><button type="button" data-p="acct">Account</button><button type="button" data-p="rooms">Servers</button><button type="button" data-p="opts">Settings</button></nav>
+  <aside id="side" hidden>
     <fieldset id="acct"><legend>Account</legend></fieldset>
     <fieldset id="rooms"><legend>Servers</legend>
       <button type="button" data-tab="pub" aria-pressed="true">Public</button><button type="button" data-tab="prv" aria-pressed="false">Private</button>
       <div id="pub"><ul id="list"></ul><button type="button" id="mkpub">Create a public server</button></div>
       <div id="prv" hidden><div class="code"><input id="room" maxlength="12" placeholder="Server code" aria-label="Server code"><button type="button" id="joinprv">Join</button></div><button type="button" id="mkprv">Create a private server</button><small>You get a code to share. Only people with the code can join.</small></div>
     </fieldset>
-    <fieldset id="times"><legend>Time of day</legend></fieldset>
-    <fieldset id="quals"><legend>Graphics</legend></fieldset>
-    <button type="submit">Quick play</button>
+    <div id="opts"><fieldset id="times"><legend>Time of day</legend></fieldset><fieldset id="quals"><legend>Graphics</legend></fieldset></div>
+  </aside>
+  <div id="spec"></div>
+  <form id="go" autocomplete="off">
+    <div id="driver"></div>
+    <label>Name<input id="name" maxlength="14" placeholder="Driver"></label>
+    <button type="submit">Play</button>
   </form>
+  <nav id="vehs" aria-label="Choose a vehicle"></nav>
 </section>
 
 <div id="hud" hidden>

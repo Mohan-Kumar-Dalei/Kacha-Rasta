@@ -1,7 +1,6 @@
-Vehicle bodies. The first six are licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
-Changed for this game: wheels, badges and plates removed, simplified, repainted, SUV body cleaned, repainted and partly rebuilt, interior added, steering wheels separated.
+Vehicle bodies. The first five are licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Changed for this game: wheels, badges and plates removed, simplified, repainted, interior added, steering wheels separated.
 
-4x4 SUV     "Older Matte Land Cruiser" by jtressle        https://sketchfab.com/3d-models/6fc05e37e8174446884981282dbc7a0d
 Hatchback   "Ace '11 - Low Poly model" by Daniel Zhabotinsky  https://sketchfab.com/3d-models/055ff8a21b8d4d279debca089e2fafcd
 Rally car   "FREE Lancia Delta HF Integrale evo 2" by TARANTULA  https://sketchfab.com/3d-models/85614131e0dc4613a948472aaa935fc7
 Dirt bike   "MOTO" by Gianmarco.Caruso1                   https://sketchfab.com/3d-models/230929231f8e44db920c9be0bc55456c
@@ -17,3 +16,29 @@ City Liner (city bus)  "City Bus" by hjmediastudios, CC BY         https://blend
 Long Haul (tractor)    "DAF XF 105 - Truck" by Kartoffelphantom, CC BY   https://blendswap.com/blend/17233
 Rancher (pickup)       "Chevrolet Pickup Truck" by Artie61, CC0    https://blendswap.com/blend/22268
 Nomad (overland 4x4)   "4x4 Overland SUV" by jermesa-studio, CC0   https://blendswap.com/blend/35003
+Veera (4x4)            "Mahindra Thar 3D Model" by aakash2__2, CC BY     https://blendswap.com/blend/31849
+Eldora (saloon)        "Cadillac from the 1980s", blend 83568, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/)
+                       http://www.blendswap.com/blends/view/83568 (the licence file that came with it does not give the author's name, and the page is gone)
+
+Road cars, all CC BY 4.0. Changed for this game: renamed, badges and plates removed, simplified, textures rebuilt, repainted, wheels separated.
+
+Marlin      "BMW M8 2018" by SergioRafaelH   https://sketchfab.com/3d-models/e59dfecc00b349a0a4c55f448fc1164c
+Ion         "BMW I8" by 3DMAN   https://sketchfab.com/3d-models/ca79b03c94f74510ab5c8c18bd5efe6e
+Kestrel     "BMW E36 M3" by Martin Trafas   https://sketchfab.com/3d-models/762b90efd3dc413cb61c3e3c8097b8ac
+Falke       "BMW M3 E30" by Artem P   https://sketchfab.com/3d-models/6d67d12a2abe4e119842f65e46fa2f67
+Torrente    "Lamborghini Aventador with Interior" by BlackCube   https://sketchfab.com/3d-models/36eb1fa54a0d4be695d4cd90c30f4ff1
+Tempesta    "Lamborghini huracan" by jkazulyblanco   https://sketchfab.com/3d-models/dc5d8c922ada44cc87d4bd4f7d147929
+Bisonte     "Lamborghini Urus 2018" by Kai Xiang   https://sketchfab.com/3d-models/32964087f5d24c3e90482724ddfc2fef
+Valkyr      "Koenigsegg One1 low poly" by jkazulyblanco   https://sketchfab.com/3d-models/8d253a7f43404113838d72c7fc9cfa94
+Saga        "Free Koenigsegg Gemera" by ALIEEEN   https://sketchfab.com/3d-models/8bae74bd359940508717afb5c1f212a3
+Vento       "McLaren senna" by hartwelkisaka   https://sketchfab.com/3d-models/f3ada11a4618463cac2e082c008cc340
+Wasp        "Free McLaren P1 GTR" by ALIEEEN   https://sketchfab.com/3d-models/d805bec04cf5407fa7c036c20c726d39
+Aurel       "Audi R8 3D model" by IPfuentes   https://sketchfab.com/3d-models/d999506c52cf4313aad5220f4af2da6c
+Turbino     "FREE 1975 Porsche 911 (930) Turbo" by Lionsharp Studios   https://sketchfab.com/3d-models/8568d9d14a994b9cae59499f0dbed21e
+Silber      "Mercedes Benz AMG GT" by Yan Carvalho   https://sketchfab.com/3d-models/661dcab94455463784651a3ebc63cfb9
+Kaiser      "Mercedes E Class W212" by Peter_D   https://sketchfab.com/3d-models/119c5e10733142b197aa53b86f6aeb04
+Flugel      "Mercedes-Benz 300 SL Gullwing" by Lexyc16   https://sketchfab.com/3d-models/505241c829c540a4921533000736904e
+Sovereign   "Rolls Royce Ghost" by kurojishi   https://sketchfab.com/3d-models/1f614e803fc24946b83bdc2dd9926d62
+Dover       "Aston Martin DB5" by AngryBearr   https://sketchfab.com/3d-models/bf1fe23e1578417ab11db67dc89fbe32
+Ridge       "Range Rover Evoque" by minghauLoh   https://sketchfab.com/3d-models/e0bb09118ab84fe0a0530bd0df2fd74a
+Oriel       "Gourami - Luxury Saloon" by Fishboe   https://sketchfab.com/3d-models/bf29aca039c447ab913608e3f6818875

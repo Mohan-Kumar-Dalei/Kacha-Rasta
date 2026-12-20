@@ -1,4 +1,5 @@
-// The six vehicles. Metres, kilograms, newton-metres. Origin: on the ground,
+import { LUX, JOBS, luxSpec } from './lux.js';
+// Every vehicle. Metres, kilograms, newton-metres. Origin: on the ground,
 // middle of the wheelbase; +z is forward, +x is the driver's left.
 const ax = (z, track, r, w, o = {}) => ({ z, track, r, w, steer: 0, drive: 1, brake: 1, travel: 0.24, sag: 0.45, live: false, bar: 0.25, ...o });
 export const SPECS = {
@@ -49,10 +50,11 @@ Object.assign(SPECS, {
   metro: more('bus', { name: 'City Liner', kind: 'City Bus', note: 'Twelve metres of patience', mass: 10800, com: [0, 1.0, -0.2], size: [2.56, 3.2, 12.6], axles: [ax(3.589, 2.14, 0.56, 0.34, { steer: 1, share: 0.42, travel: 0.28, bar: 0.4 }), ax(-3.58, 1.74, 0.56, 0.72, { share: 0.58, travel: 0.28, bar: 0.4 })], hull: [[1.2, 0.36, 6.1, 0, 0.95, -0.35], [1.15, 0.8, 6, 0, 2.1, -0.35]], cam: [16.5, 5] }),
   hauler: more('truck', { name: 'Long Haul', kind: 'Road Tractor', note: 'A motorway giant without its trailer', mass: 7800, com: [0, 1.0, 0.2], size: [2.56, 3.9, 6.2], axles: [ax(1.95, 2.11, 0.51, 0.33, { steer: 1, share: 0.6, travel: 0.3, bar: 0.3 }), ax(-1.95, 1.76, 0.51, 0.6, { share: 0.4, travel: 0.3, bar: 0.3 })], hull: [[1.0, 0.3, 2.9, 0, 0.85, 0], [1.25, 1.2, 1.2, 0, 2.2, 2.05]], mudK: 1.0, wade: 0.9, cam: [12, 4.6] }),
 });
+for (const id of LUX) SPECS[id] = more('car', luxSpec(id, ax));
 SPECS.cycle = more('bike', { name: 'Cycle', kind: 'Cycle', size: [0.56, 1.1, 1.8], axles: [ax(0.54, 0, 0.34, 0.045, { steer: 1 }), ax(-0.5, 0, 0.34, 0.045)] }); // street life only
 // How many finished jobs open each vehicle. Only the Lionheart is there from the start.
 // how many jobs this player has finished, as far as the menu knows
 export const jobsOf = (st) => (st.life ? st.life.all : st.acct && st.all) ? Infinity : st.life?.j ?? (st.acct ? st.jobs : 0) ?? 0;
-export const NEED = { suv: 0, bike: 1, hatch: 2, rancher: 4, car: 6, nomad: 8, truck: 10, bus: 12, metro: 14, hauler: 16, regent: 20, hyper: 25 };
-export const ORDER = ['suv', 'bike', 'hatch', 'rancher', 'car', 'nomad', 'truck', 'bus', 'metro', 'hauler', 'regent', 'hyper'];
+export const NEED = { suv: 0, bike: 1, hatch: 2, rancher: 4, car: 6, nomad: 8, truck: 10, bus: 12, metro: 14, hauler: 16, regent: 20, hyper: 25, ...JOBS };
+export const ORDER = [...new Set(['suv', 'brougham', 'bike', 'hatch', 'rancher', 'car', 'nomad', 'truck', 'bus', 'metro', 'hauler', 'regent', 'hyper', ...LUX])].sort((a, b) => NEED[a] - NEED[b]);
 export const PAINTS = [0xc8371f, 0xe0a011, 0x1f5fa8, 0x2f6b3c, 0xe9e6dc, 0x23272b, 0x7c4a9c, 0xd9662b];

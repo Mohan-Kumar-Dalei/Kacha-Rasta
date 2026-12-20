@@ -22,36 +22,50 @@ button { cursor: pointer; }
 #load span { position: relative; margin-top: 12px; font-size: 20px; font-weight: 600; }
 #load p { position: relative; margin-top: 6px; padding: 0 20px; font-size: 16px; opacity: .8; }
 
-/* ---- menu ---- */
-#menu { pointer-events: none; display: grid; grid-template-columns: 290px 1fr 270px; grid-template-rows: auto 1fr auto; padding: clamp(18px, 3vh, 38px) clamp(20px, 3vw, 48px); background: linear-gradient(90deg, rgb(20 21 15 / .72), transparent 34%, transparent 68%, rgb(20 21 15 / .6)); }
-#menu > * { pointer-events: auto; }
-#menu header { grid-column: 1 / 3; pointer-events: none; }
+/* ---- menu: the vehicle has the stage, everything else keeps to the edges ---- */
 h1 { font-size: clamp(38px, 5.2vw, 76px); line-height: .9; font-stretch: condensed; font-weight: 700; color: var(--cap); text-wrap: balance; }
-#menu header p { font-size: 17px; margin-top: 8px; max-width: 46ch; }
-#vehs { grid-row: 2 / 4; align-self: end; display: grid; gap: 5px; }
-#vehs button { display: grid; grid-template-columns: 1fr auto; align-items: baseline; text-align: left; padding: 9px 14px; background: var(--dim); border: 0; border-left: 6px solid transparent; transition: background .15s, padding .15s; }
-#vehs button b { font-size: 21px; font-weight: 600; }
-#vehs button span { font-size: 14px; opacity: .85; }
-#vehs button:hover { background: rgb(25 25 23 / .85); }
-#vehs button[aria-pressed=true] { background: var(--slab); color: var(--ink); border-color: var(--cap); padding-left: 22px; }
-#spec { grid-column: 2; grid-row: 3; justify-self: center; text-align: center; max-width: 500px; padding: 14px 20px; background: var(--dim); }
-#spec p { font-size: 17px; text-wrap: balance; }
-#spec dl { display: flex; justify-content: center; gap: 24px; margin-top: 10px; }
+#menu { pointer-events: none; display: grid; grid-template-columns: minmax(0, 1fr) 280px; grid-template-rows: auto 1fr auto auto; gap: 0 24px; padding: clamp(16px, 2.6vh, 30px) clamp(18px, 2.4vw, 40px) clamp(12px, 2vh, 22px); background: linear-gradient(0deg, rgb(14 15 10 / .9), rgb(14 15 10 / .55) 24%, transparent 46%), linear-gradient(180deg, rgb(14 15 10 / .5), transparent 20%); }
+#menu > * { pointer-events: auto; }
+#menu header { pointer-events: none; }
+#menu h1 { font-size: clamp(28px, 3vw, 44px); }
+#tabs { display: flex; justify-content: flex-end; align-self: start; gap: 18px; }
+#tabs button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 6px 0; font-size: 17px; font-weight: 600; text-shadow: 0 1px 4px rgb(0 0 0 / .7); }
+#tabs button:hover, #tabs button[aria-expanded=true] { border-color: var(--cap); }
+#side { grid-column: 2; grid-row: 2; align-self: start; margin-top: 10px; padding: 14px; background: rgb(20 21 15 / .9); display: grid; gap: 14px; }
+#side > * { display: none; } #side[data-p=acct] #acct, #side[data-p=rooms] #rooms { display: flex; } #side[data-p=opts] #opts { display: grid; gap: 14px; }
+#menu label, legend { font-size: 14px; display: block; padding: 0; }
+#menu input { display: block; width: 100%; margin-top: 4px; padding: 8px 12px; background: var(--slab); color: var(--ink); border: 0; font-size: 17px; }
+#menu small { display: block; font-size: 13px; opacity: .85; margin-top: 4px; }
+fieldset { border: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+fieldset button { flex: 1; padding: 7px 8px; background: rgb(243 240 230 / .1); border: 0; border-bottom: 3px solid transparent; font-size: 15px; white-space: nowrap; }
+fieldset button:hover { background: rgb(243 240 230 / .2); }
+fieldset legend { margin-bottom: 4px; }
+fieldset button[aria-pressed=true] { border-color: var(--cap); background: rgb(243 240 230 / .2); }
+#spec { grid-column: 1; grid-row: 3; align-self: end; }
+#spec h2 { font-size: clamp(34px, 4.4vw, 62px); line-height: .95; color: var(--slab); margin: 0; text-shadow: 0 2px 12px rgb(0 0 0 / .5); }
+#spec p { font-size: 17px; margin-top: 6px; max-width: 52ch; text-shadow: 0 1px 4px rgb(0 0 0 / .7); }
+#spec .lock { color: var(--cap); font-weight: 600; }
+#spec > div { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 30px; margin-top: 12px; }
+#spec dl { display: flex; gap: 24px; }
 #spec dt { font-size: 13px; opacity: .8; }
 #spec dd { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
-#spec .sw { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }
-#spec .sw button { width: 30px; height: 30px; border: 2px solid transparent; border-radius: 50%; box-shadow: 0 0 0 1px rgb(0 0 0 / .5); }
-#spec .sw button[aria-pressed=true] { border-color: var(--slab); box-shadow: 0 0 0 3px var(--cap); }
-#go { grid-column: 3; grid-row: 2 / 4; align-self: end; display: grid; gap: 14px; }
-#go label, legend { font-size: 14px; display: block; padding: 0; }
-#go input { display: block; width: 100%; margin-top: 4px; padding: 9px 12px; background: var(--slab); color: var(--ink); border: 0; font-size: 18px; }
-#go small { display: block; font-size: 13px; opacity: .85; margin-top: 4px; }
-fieldset { border: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
-fieldset button { flex: 1; padding: 7px 6px; background: var(--dim); border: 0; border-bottom: 3px solid transparent; font-size: 15px; white-space: nowrap; }
-fieldset legend { margin-bottom: 4px; }
-fieldset button[aria-pressed=true] { border-color: var(--cap); background: rgb(25 25 23 / .9); }
-#go button[type=submit], .btns button { padding: 14px; font-size: 24px; font-weight: 700; background: var(--cap); color: var(--ink); border: 0; }
+#spec .sw { display: flex; gap: 9px; }
+#spec .sw button { width: 26px; height: 26px; border: 2px solid transparent; border-radius: 50%; box-shadow: 0 0 0 1px rgb(0 0 0 / .5); }
+#spec .sw button[aria-pressed=true] { border-color: var(--ink); box-shadow: 0 0 0 3px var(--cap); }
+#go { grid-column: 2; grid-row: 3; align-self: end; display: grid; gap: 10px; }
+#driver { display: flex; align-items: center; justify-content: space-between; background: rgb(20 21 15 / .72); }
+#driver button { width: 42px; padding: 7px 0; border: 0; background: none; font-size: 20px; font-weight: 700; } #driver button:hover { color: var(--cap); }
+#driver b { font-size: 18px; font-weight: 600; } #driver small { display: inline; margin: 0 7px 0 0; font-size: 14px; }
+#go button[type=submit], .btns button { padding: 13px; font-size: 25px; font-weight: 700; background: var(--cap); color: var(--ink); border: 0; }
 #go button[type=submit]:hover, .btns button:hover { background: #ffcb2b; }
+#vehs { grid-column: 1 / 3; grid-row: 4; display: flex; gap: 6px; margin-top: 16px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--cap) transparent; padding-bottom: 6px; }
+#vehs button { flex: 0 0 148px; padding: 6px 10px 7px; text-align: left; background: rgb(243 240 230 / .1); border: 0; border-bottom: 4px solid transparent; transition: background .15s; }
+#vehs img { display: block; width: 100%; height: 62px; object-fit: contain; pointer-events: none; }
+#vehs b { display: block; font-size: 16px; font-weight: 600; white-space: nowrap; } #vehs span { display: block; font-size: 13px; opacity: .8; white-space: nowrap; }
+#vehs button:hover { background: rgb(243 240 230 / .2); }
+#vehs button[data-lock="1"] img { filter: brightness(.45) saturate(.5); }
+#vehs button[aria-pressed=true] { background: var(--slab); color: var(--ink); border-color: var(--cap); } #vehs button[aria-pressed=true] img { filter: none; }
+@media (max-height: 720px) { #vehs img { height: 44px; } #spec p:not(.lock) { display: none; } #spec h2 { font-size: 36px; } #go { gap: 7px; } }
 
 /* ---- hud ---- */
 body.play, body.play #mini { cursor: none; }
@@ -104,17 +118,15 @@ h2 { font-size: 26px; color: var(--cap); margin-bottom: 10px; font-weight: 700; 
 .btns { display: flex; gap: 8px; margin-top: 20px; }
 .btns .alt { background: transparent; color: var(--slab); box-shadow: inset 0 0 0 2px var(--slab); }
 .btns .alt:hover { background: rgb(243 240 230 / .15); }
-@media (max-height: 720px) { #vehs button { padding: 6px 12px; } #menu header p { display: none; } #go { gap: 9px; } #go small { display: none; } #spec { padding: 8px 14px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
 /* ---- servers ---- */
-#menu { grid-template-columns: 290px 1fr 300px; }
 #rooms > div { flex-basis: 100%; display: grid; gap: 4px; }
 #list { list-style: none; padding: 0; display: grid; gap: 3px; max-height: 132px; min-height: 42px; overflow: auto; align-content: start; }
 #list button { display: flex; justify-content: space-between; gap: 10px; width: 100%; border: 0; text-align: left; padding: 8px 11px; background: var(--slab); color: var(--ink); }
 #list button:hover { background: var(--cap); }
 #list button b { overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
-#list li.none { padding: 10px 11px; background: var(--dim); font-size: 15px; }
+#list li.none { padding: 10px 11px; background: rgb(243 240 230 / .08); font-size: 15px; }
 #rooms .code { display: flex; gap: 4px; }
 #rooms .code input { margin: 0; flex: 1; min-width: 0; text-transform: uppercase; }
 #rooms .code input::placeholder { text-transform: none; }
@@ -191,9 +203,6 @@ h2 { font-size: 26px; color: var(--cap); margin-bottom: 10px; font-weight: 700; 
 #hud.hurt { box-shadow: inset 0 0 120px 20px rgb(179 38 28 / .7); }
 
 /* ---- characters, accounts, wheels and health ---- */
-#spec .chars { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-bottom: 10px; }
-#spec .chars button { padding: 6px 12px; border: 0; background: rgb(25 25 23 / .55); font-size: 15px; border-bottom: 3px solid transparent; }
-#spec .chars button[aria-pressed=true] { background: var(--slab); color: var(--ink); border-color: var(--cap); }
 #acct > div { flex-basis: 100%; display: grid; gap: 4px; }
 #acct > div > input { margin: 0; font-size: 16px; padding: 7px 11px; }
 #acct p { font-size: 14px; padding: 8px 11px; background: var(--dim); }
@@ -207,10 +216,3 @@ h2 { font-size: 26px; color: var(--cap); margin-bottom: 10px; font-weight: 700; 
 #tags .fb { text-align: center; font-size: 13px; }
 #wheel { position: absolute; left: 50%; top: 50%; width: 500px; height: 500px; translate: -50% -50%; max-height: 92vh; object-fit: contain; }
 
-/* twelve vehicles: two columns, the locked ones dimmed */
-#vehs { grid-template-columns: 1fr 1fr; }
-#vehs button { grid-template-columns: 1fr; padding: 7px 12px; }
-#vehs button b { font-size: 18px; } #vehs button span { font-size: 13px; }
-#vehs button[data-lock="1"] { opacity: .62; } #vehs button[data-lock="1"]:hover, #vehs button[data-lock="1"][aria-pressed=true] { opacity: 1; }
-#vehs button[aria-pressed=true] { padding-left: 16px; }
-#spec .lock { color: var(--cap); font-weight: 600; margin-bottom: 4px; }

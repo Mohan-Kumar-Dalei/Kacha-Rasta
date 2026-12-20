@@ -1,4 +1,6 @@
 // Every sound is made here, nothing is loaded.
+import { SPECS } from './specs.js';
+import { LUX } from './lux.js';
 const HORN = { hatch: [[440, 554]], car: [[392, 494]], suv: [[330, 415]], bike: [[620, 780]], truck: [[311, 392], [392, 494], [466, 587], [392, 494], [311, 392]], bus: [[262, 330, 392], [349, 440, 523], [262, 330, 392]] };
 // Engines are recorded, in a way: each one is worked out cylinder by cylinder
 // into short loops at several speeds, on and off the throttle, and the game
@@ -13,6 +15,14 @@ const VOICE = {
   bus: { fire: [0, 120, 240, 360, 480, 600], odd: [1, 0.96, 1.03, 0.98, 1.02, 0.97], rpm: [580, 1050, 1600, 2200, 2800], pipe: [[48, 5, 1], [112, 5, 0.9], [270, 4, 0.35]], dec: 9, g: 1.0, clat: 0.85, intake: 0.28, turbo: 0.8 },
 };
 for (const [id, like] of [['cycle', 'bike'], ['rancher', 'suv'], ['nomad', 'suv'], ['regent', 'car'], ['hyper', 'car'], ['metro', 'bus'], ['hauler', 'truck']]) { VOICE[id] = VOICE[like]; HORN[id] = HORN[like]; }
+// The road cars: the firing order follows the cylinders, the pitch follows the rev limit.
+const V8 = [[0, 90, 180, 270, 360, 450, 540, 630], [1, 0.74, 1.08, 0.9, 0.78, 1.06, 0.86, 0.96]], even = (n) => [Array.from({ length: n }, (_, i) => (720 / n) * i), Array.from({ length: n }, (_, i) => 1 - 0.1 * ((i * 7) % 3) / 2)], MADE = {};
+for (const id of LUX) {
+  if (VOICE[id]) continue; const { cyl, red, turbo, idle } = SPECS[id].engine, k = `${cyl},${red > 7600 ? 1 : 0},${turbo}`; HORN[id] = HORN.car;
+  if (cyl < 5) { VOICE[id] = VOICE.car; continue; }
+  const [fire, odd] = cyl === 8 && red < 7600 ? V8 : even(cyl), low = cyl === 8 && red < 7600, top = red > 7600 ? 8200 : 6400;
+  VOICE[id] = MADE[k] ||= { fire, odd, rpm: [idle, 1800, 3200, 5000, top], pipe: low ? [[62, 5, 1], [155, 5, 0.9], [370, 4, 0.5], [900, 3, 0.18]] : [[105, 5, 0.9], [260, 5, 1], [610, 5, 0.75], [1450, 3, 0.4], [2900, 2, 0.14]], dec: low ? 7 : 6, g: 0.85, intake: 0.45, turbo: turbo ? 0.8 : 0, crackle: low ? 0.6 : 1 };
+}
 
 export class Sound {
   constructor() { this.on = true; this.ctx = null; this.eng = new Map(); }

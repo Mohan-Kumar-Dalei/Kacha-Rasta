@@ -157,7 +157,7 @@ export const looks = (cls, n) => ({ who: pick(CLASS[cls] || CLASS[1], n), n });
 export const WHO = CLASS;
 export const dressed = (id) => W[id]; // a dressed person's own skeleton, body and cloth (for crowds)
 // the people a player can be
-export const CHARS = [['Arjun', 'male_adult_12'], ['Kabir', 'male_adult_17'], ['Veer', 'male_adult_16'], ['Rohan', 'male_adult_15'], ['Vikram', 'business_male_05'], ['Dev', 'business_male_04'], ['Sameer', 'delivery_male_01'], ['Bala', 'construction_male_01']].map(([name, who]) => ({ name, who }));
+export const CHARS = [['Arjun', 'zepam'], ['Kabir', 'male_adult_17'], ['Veer', 'male_adult_16'], ['Rohan', 'male_adult_15'], ['Vikram', 'business_male_05'], ['Dev', 'business_male_04'], ['Sameer', 'delivery_male_01'], ['Bala', 'construction_male_01']].map(([name, who]) => ({ name, who }));
 export const charLook = (ch, pw = -1) => ({ who: (CHARS[ch] || CHARS[0]).who, pw });
 // THREADLINE: deep teal and carbon; SKYWARD: black and gold, with a cape; VOLT: pearl and burnt orange
 const SUIT = [{ top: 0x0b6f66, under: 0x101318 }, { top: 0x0e1015, under: 0x262a33 }, { top: 0xd5dae0, under: 0x16181d }], NONE = new THREE.MeshBasicMaterial({ visible: false });
@@ -170,6 +170,13 @@ function settle(mesh) {
   const k = mesh.skeleton, n = {}, v = (x) => new THREE.Vector3().setFromMatrixPosition(k.boneInverses[n[x]].clone().invert()); k.bones.forEach((b, i) => (n[b.name] = i)); if (n.Head === undefined || n.upperarm_l === undefined) return;
   const H = v('Head'), P = v('pelvis'), up = H.clone().sub(P), s = up.length() / (T.dims.head - T.dims.pelvis), left = v('upperarm_l').sub(v('upperarm_r')), f = left.cross(up).normalize(); up.normalize(); const d = f.multiplyScalar(-BACK * s).addScaledVector(up, -DOWN * s), M = new THREE.Matrix4().makeTranslation(d.x, d.y, d.z);
   mesh.bind(new THREE.Skeleton(k.bones, k.boneInverses.map((m, i) => (/^(upperarm|lowerarm|hand|thumb|index|middle|ring|pinky)/.test(k.bones[i].name) ? m : m.clone().multiply(M)))), mesh.bindMatrix);
+}
+// under a suit the skin below the jaw is left out: that collar is higher than the one on the jacket
+function collar(t, g) {
+  if (t.high) return t.high; const I = g.index.array, P = g.attributes.position, q = (t.high = new THREE.BufferGeometry()), out = [];
+  for (const k in g.attributes) q.setAttribute(k, g.attributes[k]);
+  for (const { start, count, materialIndex } of g.groups) { const n = out.length; for (let i = start; i < start + count; i += 3) if (Math.min(P.getY(I[i]), P.getY(I[i + 1]), P.getY(I[i + 2])) > 1.55 || !materialIndex) out.push(I[i], I[i + 1], I[i + 2]); q.addGroup(n, out.length - n, materialIndex); }
+  q.setIndex(out); q.boundingSphere = g.boundingSphere; return q;
 }
 function wear(root, pw, baked) {
   const b = {}; root.traverse((o) => { if (o.isBone) b[o.name] = o; }); const find = (n) => { while (n && !b[n]) n = T.up[n]; return b[n] || b.pelvis; }, m = new THREE.SkinnedMesh(T.suit, dress(suitLook(pw), baked)); m.name = 'suit'; root.add(m); m.bind(new THREE.Skeleton(T.bones.map(find), T.inv), T.bind); return m;
@@ -201,7 +208,7 @@ export class Person {
     this.group = new THREE.Group(); this.lean = new THREE.Group(); this.group.add(this.lean); this.T = look.who && W[look.who] ? W[look.who] : T; this.root = clone(this.T.root); this.lean.add(this.root); this.b = {}; this.pose = newPose(); this.from = newPose(); this.tmp = newPose(); this.name = 'idle'; this.t = Math.random() * 3; this.fade = 1; this.grip = 0.3; this.gripNow = -1;
     this.root.traverse((o) => { if (o.isBone) this.b[o.name] = o; if (o.isSkinnedMesh) { o.frustumCulled = false; if (o.name === this.T.body) { this.mesh = o; o.castShadow = true; o.receiveShadow = true; } } }); this.core = BONES.map((n) => this.b[n]); this.look(look); this.update(0);
   }
-  look(l) { this.l = l; if (this.T !== T) { if (l.pw >= 0) { this.mesh.material = this.T.mats.map((m) => (m.name === 'body' || m.name === 'helmet' ? NONE : m)); settle(this.mesh); this.suit = wear(this.root, l.pw); this.suit.frustumCulled = false; this.suit.castShadow = this.suit.receiveShadow = true; if (l.pw === 1) this.cape = new Cape(); } return; } this.mesh.material = dress(l.who ? { kind: 1, skin: 0x875638, hair: 0x0b0806, top: 0x4f7ea3, under: 0xffffff, pants: 0x2b3546, shoe: 0x2a1d14 } : l); smallParts(this.root, l); }
+  look(l) { this.l = l; if (this.T !== T) { if (l.pw >= 0) { this.mesh.material = this.T.mats.map((m) => (m.name === 'body' || m.name === 'helmet' ? NONE : m)); settle(this.mesh); if (this.T.id === 'zepam') this.mesh.geometry = collar(this.T, this.mesh.geometry); this.suit = wear(this.root, l.pw); this.suit.frustumCulled = false; this.suit.castShadow = this.suit.receiveShadow = true; if (l.pw === 1) this.cape = new Cape(); } return; } this.mesh.material = dress(l.who ? { kind: 1, skin: 0x875638, hair: 0x0b0806, top: 0x4f7ea3, under: 0xffffff, pants: 0x2b3546, shoe: 0x2a1d14 } : l); smallParts(this.root, l); }
   play(name, rate = 1, blend = 0.18, restart) { this.rate = rate; if (name === this.name && !restart && !this.held) return; this.held = false; this.from.set(this.pose); this.fade = 0; this.blend = blend; const a = clip(this.name), b = clip(name); this.t = a?.speed && b.speed ? (this.t / a.dur) % 1 * b.dur : 0; this.name = name; }
   // a pose given as joint angles, eased into at `rate`
   hold(dt, g, rate) { posed(this.T, g, this.tmp); mixPose(this.pose, this.tmp, 1 - Math.exp(-rate * dt)); this.name = 'idle'; this.from.set(this.pose); this.fade = 0; this.blend = 0.22; this.held = true; this.apply(this.pose); }

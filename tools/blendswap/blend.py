@@ -55,7 +55,7 @@ class S:
         if t == 'char' and dims: return B.b[o:o+n].split(b'\0')[0].decode('latin1')
         if t in B.FMT: v = struct.unpack_from(B.e+f'{n}{B.FMT[t]}', B.b, o); return v if dims else v[0]
         return S(B, B.sid[t], o)
-MOD = {5: 'mirror', 1: 'subsurf', 8: 'array', 22: 'solidify', 10: 'edgesplit', 12: 'boolean', 3: 'curve', 2: 'build'}
+MOD = {5: 'mirror', 1: 'subsurf', 12: 'array', 33: 'solidify', 13: 'edgesplit', 11: 'boolean', 3: 'curve', 4: 'build', 24: 'bevel'}
 def colour(B, m):
     """colour, roughness, metal, see-through and picture of a material"""
     c = [m.r, m.g, m.b]; ro, me, al, pic, em = .5, 0., m.alpha if 'alpha' in m else 1, None, 0
@@ -83,18 +83,43 @@ def subdivide(V, F, U, M):
     val = np.bincount(co, minlength=n); Q = np.zeros((n, 3)); np.add.at(Q, co, fp[fi]); R = np.zeros((n, 3)); ev = np.bincount(np.concatenate([ea, eb]), minlength=n); np.add.at(R, ea, mid); np.add.at(R, eb, mid); nz = np.maximum(val, 1)[:, None]; P = (Q/nz+2*R/np.maximum(ev, 1)[:, None]+(nz-3)*V)/nz
     bd = ec != 2; BS = np.zeros((n, 3)); bc = np.zeros(n); np.add.at(BS, ea[bd], mid[bd]); np.add.at(BS, eb[bd], mid[bd]); np.add.at(bc, ea[bd], 1); np.add.at(bc, eb[bd], 1); isb = bc > 0; P[isb] = np.where((bc[isb] == 2)[:, None], (BS[isb]/np.maximum(bc[isb], 1)[:, None]+V[isb])/2, V[isb]); P[val == 0] = V[val == 0]
     W = np.concatenate([P, E, fp]); q = np.stack([co, n+ei, n+ne+fi, n+ei[pv]], 1); um = (U+U[nx])/2; uu = np.stack([U, um, fu[fi], um[pv]], 1).reshape(-1, 2); return W, list(q), uu, M[fi]
+def place(B, ob):
+    """where an object stands; files from 4.0 on keep only its parts"""
+    if 'obmat' in ob: return np.array(ob.obmat).reshape(4, 4).T
+    sx = np.array(ob.size)*np.array(ob.dscale); M = np.eye(4); M[:3, 3] = np.array(ob.loc)+np.array(ob.dloc)
+    if ob.rotmode == 0: w, x, y, z = np.array(ob.quat)/(np.linalg.norm(ob.quat) or 1); R = np.array([[1-2*(y*y+z*z), 2*(x*y-z*w), 2*(x*z+y*w)], [2*(x*y+z*w), 1-2*(x*x+z*z), 2*(y*z-x*w)], [2*(x*z-y*w), 2*(y*z+x*w), 1-2*(x*x+y*y)]])
+    else: a, b, c = ob.rot; ca, sa, cb, sb, cc, sc = np.cos(a), np.sin(a), np.cos(b), np.sin(b), np.cos(c), np.sin(c); R = np.array([[cc, -sc, 0], [sc, cc, 0], [0, 0, 1]])@np.array([[cb, 0, sb], [0, 1, 0], [-sb, 0, cb]])@np.array([[1, 0, 0], [0, ca, -sa], [0, sa, ca]])
+    M[:3, :3] = R*sx; p = B.at(ob.parent) if ob.parent else None
+    return place(B, p)@np.array(ob.parentinv).reshape(4, 4).T@M if p else M
+def layer(B, cd, name, typ, dt, w, n):
+    """one named layer of custom data"""
+    for i in range(cd.totlayer):
+        q = B.at(cd.layers, i)
+        if q.type == typ and (name is None or q.name == name): r = B.by.get(q.data); return np.frombuffer(B.b, dt, n*w, r[1]).reshape(n, w) if r else None
+def polys(B, m):
+    """points, face starts, face sizes, materials, corners and corner uv, whatever the file's age"""
+    n = m.totvert
+    if 'totpoly' not in m: # before 2.63
+        k = m.totface; V = B.arr(m.mvert, 'MVert', 'co', n).astype(float); Q = np.stack([B.arr(m.mface, 'MFace', f'v{i}', k)[:, 0] for i in (1, 2, 3, 4)], 1).astype(np.int64); lt = np.where(Q[:, 3] > 0, 4, 3); keep = (np.arange(4)[None] < lt[:, None]).ravel(); uv = B.arr(m.mtface, 'MTFace', 'uv', k).astype(float).reshape(-1, 2) if m.mtface else np.zeros((k*4, 2))
+        return V, np.concatenate([[0], np.cumsum(lt)[:-1]]), lt, B.arr(m.mface, 'MFace', 'mat_nr', k)[:, 0].astype(int), Q.ravel()[keep], uv[keep]
+    np_, nl = m.totpoly, m.totloop
+    if 'poly_offset_indices' in m and m.poly_offset_indices: # from 3.6 on
+        o = np.frombuffer(B.b, 'i4', np_+1, B.by[m.poly_offset_indices][1]).astype(np.int64); mi = layer(B, m.pdata, 'material_index', 11, 'i4', 1, np_); uv = layer(B, m.ldata, None, 49, 'f4', 2, nl)
+        return layer(B, m.vdata, 'position', 48, 'f4', 3, n).astype(float), o[:-1], np.diff(o), mi[:, 0].astype(int) if mi is not None else np.zeros(np_, int), layer(B, m.ldata, '.corner_vert', 11, 'i4', 1, nl)[:, 0].astype(np.int64), uv.astype(float) if uv is not None else np.zeros((nl, 2))
+    U = B.arr(m.mloopuv, 'MLoopUV', 'uv', nl) if m.mloopuv else None; U = U.astype(float) if U is not None else np.zeros((nl, 2))
+    return B.arr(m.mvert, 'MVert', 'co', n).astype(float), B.arr(m.mpoly, 'MPoly', 'loopstart', np_)[:, 0], B.arr(m.mpoly, 'MPoly', 'totloop', np_)[:, 0], B.arr(m.mpoly, 'MPoly', 'mat_nr', np_)[:, 0].astype(int), B.arr(m.mloop, 'MLoop', 'v', nl)[:, 0].astype(np.int64), U
 def mesh(B, ob, level=1):
     """triangles of one object in its own space: points, corner uv, material slot"""
-    m = B.at(ob.data); n, np_, nl = m.totvert, m.totpoly, m.totloop
-    if not np_ or not n: return None
-    V = B.arr(m.mvert, 'MVert', 'co', n).astype(float); ls = B.arr(m.mpoly, 'MPoly', 'loopstart', np_)[:, 0]; lt = B.arr(m.mpoly, 'MPoly', 'totloop', np_)[:, 0]; mn = B.arr(m.mpoly, 'MPoly', 'mat_nr', np_)[:, 0].astype(int); lv = B.arr(m.mloop, 'MLoop', 'v', nl)[:, 0].astype(np.int64); U = B.arr(m.mloopuv, 'MLoopUV', 'uv', nl) if m.mloopuv else None; U = U.astype(float) if U is not None else np.zeros((nl, 2))
-    ix = np.concatenate([np.arange(a, a+c) for a, c in zip(ls, lt)]); F = [lv[a:a+c] for a, c in zip(ls, lt)]; U = U[ix]; OM = np.array(ob.obmat).reshape(4, 4).T; left = 0
+    m = B.at(ob.data)
+    if not m.totvert or not (m.totpoly if 'totpoly' in m else m.totface): return None
+    V, ls, lt, mn, lv, U = polys(B, m)
+    ix = np.concatenate([np.arange(a, a+c) for a, c in zip(ls, lt)]); F = [lv[a:a+c] for a, c in zip(ls, lt)]; U = U[ix]; OM = place(B, ob); left = 0
     for md in B.items(ob.modifiers):
         k = MOD.get(md.modifier.type); mo = md.modifier.mode
         if not mo & 3: continue
         if k == 'mirror':
             T = np.eye(4)
-            if md.mirror_ob: T = np.linalg.inv(np.array(B.at(md.mirror_ob).obmat).reshape(4, 4).T)@OM
+            if md.mirror_ob: T = np.linalg.inv(place(B, B.at(md.mirror_ob)))@OM
             TI = np.linalg.inv(T)
             for ax in range(3):
                 if not md.flag & (8 << ax): continue
@@ -104,7 +129,7 @@ def mesh(B, ob, level=1):
             if md.offset_type & 1: off += md.offset
             if md.offset_type & 2: off += np.array(md.scale)*ext
             T[:3, 3] = off
-            if md.offset_type & 4 and md.offset_ob: T = np.linalg.inv(OM)@np.array(B.at(md.offset_ob).obmat).reshape(4, 4).T@T
+            if md.offset_type & 4 and md.offset_ob: T = np.linalg.inv(OM)@place(B, B.at(md.offset_ob))@T
             V0, F0, U0, m0, nv = V, F, U, mn, len(V); A = np.eye(4)
             for i in range(1, min(c, 80)): A = A@T; V = np.concatenate([V, V0@A[:3, :3].T+A[:3, 3]]); F = F+[f+nv*i for f in F0]; U = np.concatenate([U, U0]); mn = np.concatenate([mn, m0])
         elif k == 'subsurf':
@@ -134,9 +159,9 @@ def scene(B, level=1, layers=None):
             g = B.at(ob.dup_group)
             for go in B.items(g.gobject):
                 o2 = B.at(go.ob)
-                if o2: D = np.eye(4); D[:3, 3] = -np.array(g.dupli_ofs); put(o2, M@D@np.array(o2.obmat).reshape(4, 4).T, ob.id.name[2:]+'/')
+                if o2: D = np.eye(4); D[:3, 3] = -np.array(g.dupli_ofs); put(o2, M@D@place(B, o2), ob.id.name[2:]+'/')
     for ob in B.all('OB'):
-        if ob.restrictflag & 5: continue
-        if layers is not None and not ob.lay & layers: continue
-        put(ob, np.array(ob.obmat).reshape(4, 4).T)
+        if (ob.restrictflag if 'restrictflag' in ob else ob.visibility_flag if 'visibility_flag' in ob else 0) & 5: continue
+        if layers is not None and B.ver < 280 and not ob.lay & layers: continue
+        put(ob, place(B, ob))
     return out

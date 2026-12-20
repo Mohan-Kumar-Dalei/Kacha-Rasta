@@ -2,12 +2,13 @@ import { CITIES, PLACES, GARAGES, GATES, KINDS, PASS, POWERS, wardAt } from '../
 import { UPS, NONE, cleanUps, fit } from '../src/shop.js';
 import { ARMS } from '../src/arms.js';
 import { NEED } from '../src/specs.js';
+import { LUX } from '../src/lux.js';
 
 // Life in one room: money, homes, work, the chief minister, the three powers
 // and who gets hurt. Runs wherever the room runs, and is the only place that
 // changes anyone's money. Players only ask.
 
-const START = 500, MOST = 5000000, RITE = 10000, NEAR = 17, VEHS = ['suv', 'car', 'hatch', 'bike', 'truck', 'bus', 'rancher', 'nomad', 'regent', 'hyper', 'metro', 'hauler'];
+const START = 500, MOST = 5000000, RITE = 10000, NEAR = 17, VEHS = ['suv', 'car', 'hatch', 'bike', 'truck', 'bus', 'rancher', 'nomad', 'regent', 'hyper', 'metro', 'hauler', ...LUX];
 const int = (v, a, b) => Math.min(b, Math.max(a, Math.floor(Number(v)) || 0)), rnd = (a) => a[Math.floor(Math.random() * a.length)], money = (n) => '₹' + Math.round(n).toLocaleString('en-IN');
 const HURT = { fist: [18, 380, 3.4], slam: [30, 900, 16], beam: [9, 110, 160] }; for (const [k, A] of Object.entries(ARMS)) HURT[k] = [A.dmg, A.rate * 800, A.reach]; // damage, shortest time between hits in ms, reach in metres
 export const LAW = { tax: 30, boom: 800, relief: 500, work: 600, term: 480000 };
