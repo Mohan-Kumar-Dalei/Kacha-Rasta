@@ -251,12 +251,12 @@ function waiting() { lobby?.close(); lobby = new Lobby((l) => ui.rooms(l)); }
 // how: { quick } any public server, { make, pub } a new one, { room, must } a known code
 async function go(how = { quick: 1 }) {
   if (mode !== 'menu') return; mode = 'join'; onlyOwn(); if (how.must && how.room) st.room = how.room; keep(); lobby?.close(); lobby = null; snd.start(); const b = $('go').querySelector('[type=submit]'); b.textContent = 'Joining';
-  net = new Net({ hi: onHi, msg: onMsg, state: (id, s) => others.get(id)?.track.add(s), status: (s) => ui.note(s), full: (m) => { mode = 'menu'; ui.locks(); waiting(); alert(m.t === 'none' ? `There is no server with the code ${m.room}. Check the code, or create a private server.` : 'This server already has 12 players. Try another one.'); } });
+  net = new Net({ hi: onHi, msg: onMsg, state: (id, s) => others.get(id)?.track.add(s), status: (s) => ui.note(s), full: (m) => { mode = 'menu'; ui.locks(); waiting(); alert(m.t === 'none' ? `There is no server with the code ${m.room}. Check the code, or create a private server.` : m.t === 'far' ? 'That server cannot be reached from here right now. Try the code again in a minute.' : m.t === 'down' ? 'The account server does not answer. Try again in a minute.' : 'This server already has 12 players. Try another one.'); } });
   await net.join({ name: st.name || 'Driver', ...how, veh: st.veh, paint: st.paint, who: st.who, acct: st.acct, save: st.life }); stood?.dispose(); stood = null;
   $('menu').hidden = true; $('hud').hidden = false; mode = 'drive'; const [x, z, y] = Q.has('auto') ? spawnAt() : spawnHome(); makeMine(x, z, y); camS.yaw = y; camS.off = 0; cut();
   ui.note(net.local ? 'No server found, so you are playing alone. P opens the city board, Esc shows the controls.' : how.make && !net.pub ? `Your private server is ready. Friends join with the code ${net.room}` : `This is your street in ${CITIES[life.me.w].name}. P opens the city board for work, Esc shows the controls.`, how.make ? 12 : 6); if (net.room && !net.local && !net.pub) ui.chat('', `Server code: ${net.room}`);
 }
-function toMenu() { leaveFoot(); life.show(false); $('map').hidden = true; life.way = null; life.me.job = null; life.me.rite = null; outside = null; net.id = 0; clearTimeout(net.pt); if (net.ws) { net.ws.onclose = null; net.ws.close(); } for (const id of [...others.keys()]) gone(id); endRace(); openHelp(false); $('hud').hidden = true; $('menu').hidden = false; mode = 'menu'; ui.locks(); spawnMenu(); waiting(); }
+function toMenu() { leaveFoot(); life.show(false); $('map').hidden = true; life.way = null; life.me.job = null; life.me.rite = null; outside = null; net.leave(); for (const id of [...others.keys()]) gone(id); endRace(); openHelp(false); $('hud').hidden = true; $('menu').hidden = false; mode = 'menu'; ui.locks(); spawnMenu(); waiting(); }
 
 // ---- other players ----
 function came(p) {

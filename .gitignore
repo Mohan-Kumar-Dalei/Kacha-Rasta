@@ -1,5 +1,8 @@
 node_modules/
 dist/
 data/
-.env*
+.env
+.env.local
+.env.*.local
 *.log
+.vercel/

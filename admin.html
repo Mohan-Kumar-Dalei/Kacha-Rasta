@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>KACCHA RASTA – developer</title>
+<style>
+:root { --cap: #f2b705; --slab: #f3f0e6; --ink: #191917; font-family: "Bahnschrift", "DIN Alternate", "Segoe UI", sans-serif; color: var(--slab); background: #0a0a08; }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
+main { width: min(440px, 100%); }
+h1 { font-size: 40px; line-height: 1; color: var(--cap); }
+h1 + p { margin: 8px 0 28px; font-size: 17px; opacity: .8; }
+label { display: block; margin-bottom: 16px; font-size: 15px; }
+input { display: block; width: 100%; margin-top: 6px; padding: 12px 14px; border: 0; background: var(--slab); color: var(--ink); font: inherit; font-size: 19px; }
+button { font: inherit; color: inherit; border: 0; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--cap); outline-offset: 2px; }
+.go { width: 100%; padding: 14px; background: var(--cap); color: var(--ink); font-size: 21px; font-weight: 700; }
+.go:hover { background: #ffcb2b; } button:disabled { opacity: .5; cursor: default; }
+#give { margin-top: 28px; padding-top: 24px; border-top: 1px solid rgb(243 240 230 / .22); }
+#give h2 { font-size: 26px; overflow-wrap: anywhere; }
+dl { display: flex; flex-wrap: wrap; gap: 10px 32px; margin: 12px 0 22px; } dt { font-size: 14px; opacity: .75; } dd { margin: 0; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 14px; } .sums button { padding: 11px 4px; background: rgb(243 240 230 / .12); font-size: 16px; } .sums button:hover { background: rgb(243 240 230 / .22); }
+#say { min-height: 26px; margin-top: 18px; font-size: 17px; } #say.bad { color: #ff9a86; }
+</style>
+</head>
+<body>
+<main>
+  <h1>KACCHA RASTA</h1><p>Give a player money in the game</p>
+  <form id="find">
+    <label>Developer password<input id="pass" type="password" autocomplete="current-password" required></label>
+    <label>Player's account name<input id="name" maxlength="14" autocomplete="off" spellcheck="false" required></label>
+    <button class="go">Find player</button>
+  </form>
+  <form id="give" hidden>
+    <h2 id="who"></h2>
+    <dl><div><dt>Money</dt><dd id="money"></dd></div><div><dt>On its way</dt><dd id="wait"></dd></div><div><dt>Finished jobs</dt><dd id="jobs"></dd></div></dl>
+    <div class="sums"></div>
+    <label>Amount in ₹<input id="amount" type="number" min="1" max="10000000" step="1" inputmode="numeric" required></label>
+    <button class="go">Add money</button>
+  </form>
+  <p id="say" role="status"></p>
+</main>
+<script type="module">
+const $ = (id) => document.getElementById(id), rs = (n) => '₹' + Number(n).toLocaleString('en-IN'); let player = '';
+const say = (s, bad) => { $('say').textContent = s; $('say').className = bad ? 'bad' : ''; };
+async function ask(o) {
+  const B = document.querySelectorAll('.go'); B.forEach((b) => { b.disabled = true; }); say('One moment');
+  try {
+    const r = await fetch('/api/admin', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pass: $('pass').value, ...o }) }), m = await r.json(); if (!m.ok) { say(m.err, 1); return null; }
+    player = m.name; $('who').textContent = m.name; $('money').textContent = m.money === null ? 'New player' : rs(m.money); $('wait').textContent = rs(m.waiting); $('jobs').textContent = m.jobs; $('give').hidden = false; say(''); return m;
+  } catch { say('The server did not answer. Try again.', 1); return null; } finally { B.forEach((b) => { b.disabled = false; }); }
+}
+for (const n of [10000, 100000, 1000000, 10000000]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = { 10000: '10,000', 100000: '1 lakh', 1000000: '10 lakh', 10000000: '1 crore' }[n]; b.onclick = () => { $('amount').value = n; $('amount').focus(); }; document.querySelector('.sums').append(b); }
+$('name').oninput = () => { $('give').hidden = true; say(''); };
+$('find').onsubmit = (e) => { e.preventDefault(); $('give').hidden = true; ask({ do: 'look', name: $('name').value.trim() }); };
+$('give').onsubmit = async (e) => { e.preventDefault(); const n = Number($('amount').value), p = player; if (await ask({ do: 'give', name: p, amount: n })) { $('amount').value = ''; say(`${rs(n)} sent to ${p}. It arrives within seconds if they are playing, or the next time they sign in.`); } };
+</script>
+</body>
+</html>

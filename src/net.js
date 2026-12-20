@@ -8,30 +8,42 @@ const q16 = (v, s) => Math.max(-32767, Math.min(32767, Math.round(v * s)));
 
 // The rooms are on the same address as the page, unless the page is hosted apart from
 // them (Vercel): then VITE_SERVER names the game server, e.g. wss://my-game.onrender.com
-const FAR = import.meta.env?.VITE_SERVER, SERVER = FAR ? FAR.replace(/^http/, 'ws').replace(/\/+$/, '') + '/ws' : `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
+const FAR = import.meta.env?.VITE_SERVER, SERVER = FAR ? FAR.replace(/^http/, 'ws').replace(/\/+$/, '') + '/api/ws' : `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/ws`, WAIT = FAR || location.protocol === 'https:' ? 20000 : 4000;
+const dial = () => { const ws = new WebSocket(SERVER); ws.binaryType = 'arraybuffer'; return ws; }, shut = (ws) => { if (ws) { ws.onopen = ws.onmessage = ws.onclose = null; ws.close(); } };
 export class Net {
   constructor(on) { this.on = on; this.id = 0; this.offset = 0; this.rtt = 0; this.buf = new ArrayBuffer(STATE); this.dv = new DataView(this.buf); this.next = 0; this.local = false; }
   join(me) {
     return new Promise((ok) => {
       this.me = me; let done = false; const fin = () => { if (!done) { done = true; ok(this); } }; this.fin = fin;
       const alone = () => { if (done || this.local) return; this.local = true; this.ws = null; const h = new Hub().connect({ send: (d) => queueMicrotask(() => this.recv(d)), close() {} }); this.tx = (d, b) => h.message(d, b); this.send({ t: 'join', ...me }); };
-      try {
-        const ws = (this.ws = new WebSocket(SERVER)); ws.binaryType = 'arraybuffer'; this.tx = (d) => { if (ws.readyState === 1) ws.send(d); };
-        const t = setTimeout(() => { ws.onclose = null; ws.close(); alone(); }, FAR ? 20000 : 4000);
-        ws.onopen = () => { clearTimeout(t); this.send({ t: 'join', ...this.me }); }; ws.onmessage = (e) => this.recv(e.data);
-        ws.onclose = () => { clearTimeout(t); if (!this.id) alone(); else this.lost(); };
-      } catch { alone(); }
+      const t = setTimeout(() => { shut(this.ws); alone(); }, WAIT); this.clear = () => clearTimeout(t); try { this.reach(0, () => { clearTimeout(t); alone(); }); } catch { alone(); }
     });
   }
-  lost() { this.id = 0; this.on.status('Connection lost, reconnecting'); clearTimeout(this.rt); this.rt = setTimeout(() => { const ws = new WebSocket(SERVER); ws.binaryType = 'arraybuffer'; this.ws = ws; this.tx = (d) => { if (ws.readyState === 1) ws.send(d); }; ws.onopen = () => this.send({ t: 'join', ...this.me }); ws.onmessage = (e) => this.recv(e.data); ws.onclose = () => this.lost(); }, 1500); }
+  use(ws) { this.ws = ws; this.tx = (d) => { if (ws.readyState === 1) ws.send(d); }; }
+  // Gets into a room: the old seat if there is one, else a new one. Where several copies
+  // of the server run, the right one may take a few tries.
+  reach(n, fail) {
+    clearTimeout(this.rt); const ws = dial(); this.use(ws); let open = false; const hop = (ms) => { shut(ws); this.rt = setTimeout(() => this.reach(n + 1, fail), ms); }, join = () => this.send({ t: 'join', ...this.me, alone: n > 8 ? 1 : 0 });
+    ws.onopen = () => { open = true; if (this.key && n < 4) this.send({ t: 'resume', key: this.key, full: 1 }); else join(); };
+    ws.onmessage = (e) => { if (typeof e.data === 'string' && e.data.length < 80) { const m = JSON.parse(e.data); if (m.t === 'gone') { if (this.swap && n < 3) return hop(300); this.key = null; return join(); } if (m.t === 'moved') return hop(400); } this.recv(e.data); };
+    ws.onclose = () => { if (fail && !this.id && !open) return fail(); this.id ? this.lost() : hop(1500); };
+  }
+  lost() { this.id = 0; clearTimeout(this.st); this.on.status('Connection lost, reconnecting'); this.rt = setTimeout(() => this.reach(0), 300); }
+  // Moves to a fresh connection while the old one still works: nobody notices.
+  renew(n = 0) {
+    if (!this.id || this.local) return; const ws = dial(), again = () => { shut(ws); if (n < 14) this.st = setTimeout(() => this.renew(n + 1), 900); }; ws.onopen = () => ws.send(JSON.stringify({ t: 'resume', key: this.key })); ws.onclose = again;
+    ws.onmessage = (e) => { if (typeof e.data !== 'string' || JSON.parse(e.data).t !== 'back') return again(); shut(this.ws); this.use(ws); ws.onmessage = (q) => this.recv(q.data); ws.onclose = () => this.lost(); this.plan(); };
+  }
+  plan() { clearTimeout(this.st); if (this.swap) this.st = setTimeout(() => this.renew(), this.swap); }
+  leave() { this.id = 0; for (const k of ['pt', 'rt', 'st']) clearTimeout(this[k]); if (this.ws) { if (this.ws.readyState === 1) this.send({ t: 'bye' }); shut(this.ws); } }
   send(o) { if (o.t === 'veh') Object.assign(this.me, { veh: o.veh ?? this.me.veh, paint: o.paint ?? this.me.paint }); this.tx?.(JSON.stringify(o), false); }
   now() { return Date.now() + this.offset; } // server clock
   recv(d) {
     if (typeof d !== 'string') return this.states(d);
     const m = JSON.parse(d);
-    if (m.t === 'hi') { this.id = m.id; this.pub = m.pub; this.title = m.title; Object.assign(this.me, { room: m.room, pub: m.pub, quick: 0, must: 0, make: 0 }); this.offset = m.now - Date.now(); this.room = m.room; this.on.hi(m); this.fin(); this.ping(); }
+    if (m.t === 'hi') { this.clear?.(); this.id = m.id; this.key = m.key; this.swap = m.swap; this.plan(); this.pub = m.pub; this.title = m.title; Object.assign(this.me, { room: m.room, pub: m.pub, quick: 0, must: 0, make: 0 }); this.offset = m.now - Date.now(); this.room = m.room; this.on.hi(m); this.fin(); this.ping(); }
     else if (m.t === 'pong') { const r = performance.now() - m.c; if (!this.rtt || r < this.rtt * 1.5) this.offset += (m.s + r / 2 - Date.now() - this.offset) * 0.4; this.rtt = this.rtt ? this.rtt * 0.7 + r * 0.3 : r; }
-    else if (m.t === 'full' || m.t === 'none') { if (this.ws) this.ws.onclose = null; this.on.full(m); } else this.on.msg(m);
+    else if (m.t === 'full' || m.t === 'none' || m.t === 'down' || m.t === 'far') { this.clear?.(); shut(this.ws); this.on.full(m); } else this.on.msg(m);
   }
   ping() { clearTimeout(this.pt); this.send({ t: 'ping', c: performance.now() }); this.pt = setTimeout(() => this.id && this.ping(), 2000); }
   // v: own Vehicle
@@ -58,12 +70,13 @@ export class Net {
 export class Lobby {
   constructor(on) { this.on = on; this.up = false; this.open(); }
   open() {
-    if (this.off) return; const again = () => { this.up = false; this.on(null); clearTimeout(this.t); this.t = setTimeout(() => this.open(), 5000); };
+    if (this.off) return; if (globalThis.document?.hidden) { this.t = setTimeout(() => this.open(), 1500); return; } const again = () => { const was = this.up; this.up = false; if (!was) this.on(null); clearTimeout(this.t); this.t = setTimeout(() => this.open(), was ? 400 : 5000); };
     try { const ws = (this.ws = new WebSocket(SERVER)); ws.onopen = () => { this.up = true; this.ask(); }; ws.onmessage = (e) => { if (typeof e.data !== 'string') return; const m = JSON.parse(e.data); if (m.t === 'rooms') this.on(m.list); else if (m.t === 'acct') this.done?.(m); }; ws.onclose = () => { if (!this.off) again(); }; } catch { again(); }
   }
   // a: 'in' to sign in, 'new' to make an account
   acct(a, name, pass) { return new Promise((ok) => { if (this.ws?.readyState !== 1) return ok({ ok: false, err: 'No game server answers. Accounts need one.' }); this.done = ok; this.ws.send(JSON.stringify({ t: 'acct', a, name, pass })); setTimeout(() => ok({ ok: false, err: 'The server did not answer' }), 8000); }); }
-  ask() { if (this.off || this.ws.readyState !== 1) return; this.ws.send('{"t":"list"}'); clearTimeout(this.t); this.t = setTimeout(() => this.ask(), 2500); }
+  ask() { if (this.off || this.ws.readyState !== 1) return; if (globalThis.document?.hidden) return this.ws.close(); // a menu nobody looks at keeps no server awake
+    this.ws.send('{"t":"list"}'); clearTimeout(this.t); this.t = setTimeout(() => this.ask(), 2500); }
   close() { this.off = true; clearTimeout(this.t); if (this.ws) { this.ws.onclose = null; this.ws.close(); } }
 }
 

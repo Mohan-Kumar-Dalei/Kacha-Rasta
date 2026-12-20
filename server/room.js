@@ -17,12 +17,12 @@ class Room {
   join(q) {
     let id = 1; while (this.p.has(id)) id++;
     q.id = id; q.room = this; q.state = null; q.fresh = false; this.w.join(q, q.save); this.p.set(id, q);
-    q.sock.send(JSON.stringify({ t: 'hi', id, room: this.code, pub: this.pub, title: this.title, now: Date.now(), players: [...this.p.values()].filter((o) => o !== q).map((o) => this.info(o)), race: this.race && this.race.phase === 'join' ? this.notice() : null }));
-    this.all({ t: 'in', ...this.info(q) }, q); this.w.me(q); q.sock.send(JSON.stringify(this.w.state()));
+    this.hello(q); this.all({ t: 'in', ...this.info(q) }, q); this.w.me(q); q.sock.send(JSON.stringify(this.w.state()));
   }
+  hello(q) { q.sock.send(JSON.stringify({ t: 'hi', id: q.id, room: this.code, pub: this.pub, title: this.title, now: Date.now(), key: q.key, swap: this.hub.swap, players: [...this.p.values()].filter((o) => o !== q).map((o) => this.info(o)), race: this.race && this.race.phase === 'join' ? this.notice() : null })); }
   leave(q) {
     this.p.delete(q.id); this.w.leave(q); this.all({ t: 'out', id: q.id }); if (this.race) { this.race.run.delete(q.id); this.check(); }
-    if (!this.p.size) { clearInterval(this.timer); this.hub.rooms.delete(this.code); }
+    if (!this.p.size) { clearInterval(this.timer); this.hub.rooms.delete(this.code); this.hub.acc?.free?.(this.code).catch(() => {}); }
   }
   tick() { // one packet per tick with everyone who moved
     const L = [...this.p.values()].filter((q) => q.fresh); if (L.length && this.p.size > 1) { const b = new Uint8Array(L.length * (STATE + 1)); L.forEach((q, i) => { b[i * (STATE + 1)] = q.id; b.set(q.state, i * (STATE + 1) + 1); q.fresh = false; }); for (const q of this.p.values()) if (L.length > 1 || L[0] !== q) q.sock.send(b); }
@@ -48,30 +48,48 @@ class Room {
 }
 
 export class Hub {
-  constructor(acc = null) { this.rooms = new Map(); this.acc = acc; this.on = new Map(); } // acc: the accounts, where there is a real server
-  list() { return [...this.rooms.values()].filter((r) => r.pub).sort((a, b) => b.p.size - a.p.size).slice(0, 40).map((r) => ({ code: r.code, title: r.title, n: r.p.size, max: MAX, race: !!r.race })); }
+  constructor(acc = null, swap = 0) { this.rooms = new Map(); this.acc = acc; this.on = new Map(); this.keys = new Map(); this.swap = swap; this.far = []; } // acc: the accounts, where there is a real server
+  list() { return [...this.rooms.values()].filter((r) => r.pub).sort((a, b) => b.p.size - a.p.size).slice(0, 40).map((r) => ({ code: r.code, title: r.title, n: r.p.size, max: MAX, race: !!r.race })).concat(this.far.filter((r) => !this.rooms.has(r.code))); }
+  // every few seconds: say which rooms run here, and hand over money the developer sent
+  async beat() {
+    const A = this.acc; if (!A || this.busy) return; this.busy = true; try {
+      if (A.claim) for (const r of this.rooms.values()) await A.claim(r.code, { pub: r.pub, title: r.title, n: r.p.size, race: !!r.race });
+      const L = [...this.on.keys()]; if (L.length) for (const k of await A.waiting(L)) await this.gift(this.on.get(k));
+    } catch (e) { console.error('beat', e.message); } this.busy = false;
+  }
+  async gift(q) { if (!q?.room || !q.acct) return; const n = await this.acc.take(q.acct); if (!n) return; if (!q.room) return this.acc.give(q.acct, n); q.room.w.add(q, n); q.room.w.me(q); q.room.w.say(q, `The developer sent you ₹${n.toLocaleString('en-IN')}`); }
   connect(sock) {
-    const q = { sock, room: null, name: 'Driver', veh: 'suv', paint: 0, chatAt: 0, hornAt: 0, budget: 120, last: Date.now() };
+    let q = { sock, room: null, name: 'Driver', veh: 'suv', paint: 0, chatAt: 0, hornAt: 0, budget: 120, last: Date.now() }; const gone = (o) => { clearTimeout(o.gone); this.keys.delete(o.key); o.room?.leave(o); o.room = null; if (o.acct && this.on.get(o.acct) === o) this.on.delete(o.acct); };
     return {
-      message: (d, binary) => {
-        const now = Date.now(); q.budget = Math.min(120, q.budget + (now - q.last) * 0.06); q.last = now; if ((q.budget -= 1) < 0) return; // at most ~60 messages a second
+      message: async (d, binary) => {
+        if (q.sock !== sock) return; const now = Date.now(); q.budget = Math.min(120, q.budget + (now - q.last) * 0.06); q.last = now; if ((q.budget -= 1) < 0) return; // at most ~60 messages a second
         if (binary) { if (d.byteLength === STATE && q.room) { q.state = new Uint8Array(d); q.fresh = true; } return; }
         let m; try { if (d.length > 1600) return; m = JSON.parse(d); } catch { return; } if (!m || typeof m !== 'object') return;
-        if (m.t === 'list' && !q.room) return sock.send(JSON.stringify({ t: 'rooms', list: this.list() }));
+        if (m.t === 'list' && !q.room) { if (this.acc?.list) this.acc.list().then((L) => { this.far = L; }, () => {}); return sock.send(JSON.stringify({ t: 'rooms', list: this.list() })); }
+        if (m.t === 'bye') return gone(q);
+        if (m.t === 'resume' && !q.room && !q.joining) { // the same player on a fresh connection
+          const o = this.keys.get(String(m.key)); if (!o?.room) return sock.send('{"t":"gone"}'); const was = o.sock; clearTimeout(o.gone); o.sock = sock; q = o; if (m.full) { o.room.hello(o); o.room.w.me(o); sock.send(JSON.stringify(o.room.w.state())); } else sock.send('{"t":"back"}'); was.close(); return;
+        }
         if (m.t === 'acct' && !q.room) { if (!this.acc) return sock.send('{"t":"acct","ok":false,"err":"Accounts need the game server"}'); if (q.busy || (q.tries = (q.tries || 0) + 1) > 20) return; q.busy = true; this.acc.enter(m.a === 'new' ? 'new' : 'in', m.name, m.pass).catch(() => ({ ok: false, err: 'Something went wrong. Try again.' })).then((r) => { q.busy = false; sock.send(JSON.stringify({ t: 'acct', ...r })); }); return; }
         if (m.t === 'join' && !q.room) {
-          const A = m.acct && this.acc?.check(m.acct.name, m.acct.token); q.who = int(m.who, 0, 7); q.acct = null;
-          if (A) { const k = A.name.toLowerCase(), old = this.on.get(k); if (old && old !== q) { old.sock.send('{"t":"kick"}'); this.acc.save(k, old.keepNow?.() || A.save); old.room?.leave(old); old.room = null; old.sock.close(); } this.on.set(k, q); q.acct = k; m.name = A.name; if (A.save) m.save = A.save; }
+          if (q.joining) return; q.joining = true; const no = (t, c = code) => { sock.send(JSON.stringify({ t, room: c })); sock.close(); }; let code = clean(m.room, 12).toUpperCase().replace(/[^A-Z0-9]/g, '');
+          try {
+          const A = m.acct && this.acc ? await this.acc.check(m.acct.name, m.acct.token) : null; q.who = int(m.who, 0, 7); q.acct = null;
+          if (A) { const k = A.name.toLowerCase(), old = this.on.get(k); if (old && old !== q) { old.sock.send('{"t":"kick"}'); const s = old.room && old.keepNow?.(); if (s) { A.save = s; this.acc.save(k, s); } gone(old); old.sock.close(); } this.on.set(k, q); q.acct = k; m.name = A.name; if (A.save) m.save = A.save; }
           q.name = clean(m.name, 14) || 'Driver'; q.veh = VEH.includes(m.veh) ? m.veh : 'suv'; q.paint = int(m.paint, 0, 7); q.save = m.save;
-          let code = clean(m.room, 12).toUpperCase().replace(/[^A-Z0-9]/g, ''), pub = !!m.pub;
+          let pub = !!m.pub;
           if (m.quick) { const o = [...this.rooms.values()].filter((r) => r.pub && r.p.size < MAX).sort((a, b) => b.p.size - a.p.size)[0]; code = o ? o.code : 'OPEN'; pub = true; } // the fullest public server with a free seat
           else if (m.make || !code) do code = Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join(''); while (this.rooms.has(code));
-          let r = this.rooms.get(code); const no = (t) => { sock.send(JSON.stringify({ t, room: code })); sock.close(); };
-          if (!r) { if (m.must) return no('none'); if (this.rooms.size > 200) return no('full'); this.rooms.set(code, (r = new Room(this, code, pub, code === 'OPEN' ? 'Open world' : `${q.name}'s server`))); }
-          if (r.p.size >= MAX) return no('full'); r.join(q);
+          let r = this.rooms.get(code); const title = code === 'OPEN' ? 'Open world' : `${q.name}'s server`;
+          if (!r && this.acc?.claim && !(await this.acc.claim(code, { pub, title, n: 1 }))) { if (!m.alone) return no('moved'); if (m.must) return no('far'); code = `${code.slice(0, 8)}${Math.floor(Math.random() * 900) + 100}`; m.must = 0; } // another copy of the server runs it
+          if (q.dead) return; r = this.rooms.get(code); if (!r) { if (m.must) { this.acc?.free?.(code).catch(() => {}); return no('none'); } if (this.rooms.size > 200) return no('full'); this.rooms.set(code, (r = new Room(this, code, pub, title))); }
+          if (r.p.size >= MAX) return no('full'); q.key = Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, '0')).join(''); this.keys.set(q.key, q); r.join(q); if (q.acct) await this.gift(q);
+          } catch (e) { console.error('join', e.message); if (!q.room) no('down'); } finally { q.joining = false; }
         } else if (q.room) q.room.msg(q, m);
       },
-      close: () => { q.room?.leave(q); q.room = null; if (q.acct && this.on.get(q.acct) === q) this.on.delete(q.acct); },
+      close: () => { if (q.sock === sock) { q.dead = true; gone(q); } },
+      // the line went dead: keep the player's place for a moment, they may come back
+      drop: () => { if (q.sock !== sock) return; q.dead = true; if (!q.room) return gone(q); const o = q; clearTimeout(o.gone); o.gone = setTimeout(() => { if (o.sock === sock) gone(o); }, 9000); },
     };
   }
 }
